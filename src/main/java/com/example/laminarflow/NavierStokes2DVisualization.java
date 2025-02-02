@@ -54,15 +54,15 @@ public class NavierStokes2DVisualization {
         String line;
         while ((line = reader.readLine()) != null) {
             String[] values = line.trim().split("\\s+");
-            if (values.length >= 6) {
+            if (values.length == 6) {
                 double x = Double.parseDouble(values[0]);
                 double y = Double.parseDouble(values[1]);
                 double z = Double.parseDouble(values[2]);
                 double u = Double.parseDouble(values[3]); // Проекция скорости по X
                 double v = Double.parseDouble(values[4]); // Проекция скорости по Y
 
-                if (Math.abs(z - 0.1) < 0.0001) {
-                    points.add(new Coord3d(x + u * 0.01, y + v * 0.01, 0)); // Смещение по скорости
+                if (Math.abs(z - 0.2) < 0.0001) {
+                    points.add(new Coord3d(x , y , 0)); // Смещение по скорости
                 }
             }
         }
