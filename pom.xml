@@ -24,6 +24,16 @@
                 <enabled>true</enabled>
             </snapshots>
         </repository>
+        <repository>
+            <id>geotools</id>
+            <url>https://repo.osgeo.org/repository/release/</url>
+            <releases>
+                <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>true</enabled>
+            </snapshots>
+        </repository>
     </repositories>
 
     <dependencies>
@@ -31,7 +41,7 @@
         <dependency>
             <groupId>com.github.yuemingl</groupId>
             <artifactId>Futureye_JIT</artifactId>
-            <version>0.0.4</version>
+            <version>0.0.2</version>
             <scope>compile</scope>
         </dependency>
 
@@ -82,9 +92,28 @@
         <!-- https://mvnrepository.com/artifact/org.jzy3d/jzy3d-api -->
         <dependency>
             <groupId>org.jzy3d</groupId>
-            <artifactId>jzy3d-api</artifactId>
-            <version>1.0.3</version>
+            <artifactId>jzy3d-core</artifactId>
+            <version>2.1.0</version>
         </dependency>
+
+        <dependency>
+            <groupId>org.ow2.asm</groupId>
+            <artifactId>asm</artifactId>
+            <version>9.3</version> <!-- Проверьте актуальную версию на сайте -->
+        </dependency>
+        <dependency>
+            <groupId>org.json</groupId>
+            <artifactId>json</artifactId>
+            <version>20210307</version>
+        </dependency>
+        <!-- https://mvnrepository.com/artifact/org.geotools/gt-main -->
+        <dependency>
+            <groupId>org.geotools</groupId>
+            <artifactId>gt-main</artifactId>
+            <version>25.0</version>
+        </dependency>
+
+
 
 
 

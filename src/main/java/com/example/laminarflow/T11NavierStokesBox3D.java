@@ -1,5 +1,6 @@
 package com.example.laminarflow;
 
+import edu.uta.futureye.algebra.SpaceVector;
 import edu.uta.futureye.algebra.SparseBlockMatrix;
 import edu.uta.futureye.algebra.SparseBlockVector;
 import edu.uta.futureye.algebra.SparseVectorHashMap;
@@ -24,6 +25,7 @@ import edu.uta.futureye.lib.weakform.WeakFormNavierStokes3D;
 import edu.uta.futureye.tutorial.Tools;
 import edu.uta.futureye.util.Constant;
 import edu.uta.futureye.util.DataReader;
+import edu.uta.futureye.util.Utils;
 import edu.uta.futureye.util.container.ElementList;
 import edu.uta.futureye.util.container.ObjIndex;
 
@@ -57,6 +59,10 @@ public class T11NavierStokesBox3D {
 	protected VecMathFunc diri = null;
 	//Previous Velocity
 	protected VecMathFunc U = new SpaceVectorFunction(3);
+
+	protected Utils utils = new Utils();
+
+	protected Vector2MathFunc vector2MathFunc = new Vector2MathFunc(new SpaceVector());
 	
 	//delta t
 	protected double dt = 0.02;
@@ -137,14 +143,24 @@ public class T11NavierStokesBox3D {
 	
 	public SparseBlockVector nonlinearIter(int time, int nIter, SpaceVectorFunction uk) {
 		//Right hand side(RHS): f = (0,0)'
+
+		VecMathFunc vecMathFunc = null;
 		if(time==0)
-			weakForm.setF(new SpaceVectorFunction(FMath.C0,FMath.C0,FMath.C0));
+			 vecMathFunc = new SpaceVectorFunction(FMath.C0,FMath.C0,FMath.C0);
 		else
-			weakForm.setF(new SpaceVectorFunction(
+		    vecMathFunc = new SpaceVectorFunction(
 					uk.get(1).D(dt),
 					uk.get(2).D(dt),
 					uk.get(3).D(dt)
-					));
+			);
+
+		System.out.println("Calling setF from nonlinearIter with: " + (vecMathFunc != null ? vecMathFunc.getClass().getSimpleName() : "NULL"));
+
+		System.out.println("Creating SpaceVectorFunction for nonlinearIter with:");
+		for (int i = 1; i <= 3; i++) {
+			System.out.println("Component " + i + ": " + (uk.get(i) != null ? uk.get(i).getClass().getSimpleName() : "NULL"));
+		}
+		weakForm.setF(vecMathFunc);
 		
 		weakForm.setParam(FC.c(nu),U,FC.c(1.0/dt));
 		
@@ -153,7 +169,10 @@ public class T11NavierStokesBox3D {
 		SparseBlockMatrix stiff = assembler.getStiffnessMatrix();
 		SparseBlockVector load = assembler.getLoadVector();
 		assembler.imposeDirichletCondition(diri);
-		
+
+		System.out.println("A.getBlock(4,4) dim: " + stiff.getBlock(4,4).getRowDim());
+		System.out.println("f.getBlock(4) dim: " + load.getBlock(4).getDim());
+
 		SchurComplementStokesSolver solver = 
 			new SchurComplementStokesSolver(stiff,load);
 		//solver.setCGInit(0.5);
@@ -164,6 +183,14 @@ public class T11NavierStokesBox3D {
 	
 	public SparseBlockVector nonlinearIterSteady(int nIter, SpaceVectorFunction uk) {
 		//Right hand side(RHS): f = (0,0)'
+		System.out.println("Calling setF from nonlinearIterSteady with: " + (uk != null ? uk.getClass().getSimpleName() : "NULL"));
+
+		System.out.println("Creating SpaceVectorFunction for nonlinearIterSteady with:");
+		for (int i = 1; i <= 3; i++) {
+			System.out.println("Component " + i + ": " + (uk.get(i) != null ? uk.get(i).getClass().getSimpleName() : "NULL"));
+		}
+
+
 		weakForm.setF(new SpaceVectorFunction(FMath.C0,FMath.C0,FMath.C0));
 		weakForm.setParam(FC.c(nu),U,FMath.C0);
 		
@@ -172,7 +199,10 @@ public class T11NavierStokesBox3D {
 		SparseBlockMatrix stiff = assembler.getStiffnessMatrix();
 		SparseBlockVector load = assembler.getLoadVector();
 		assembler.imposeDirichletCondition(diri);
-		
+
+		System.out.println("A.getBlock(4,4) dim: " + stiff.getBlock(4,4).getRowDim());
+		System.out.println("f.getBlock(4) dim: " + load.getBlock(4).getDim());
+
 		SchurComplementStokesSolver solver = 
 			new SchurComplementStokesSolver(stiff,load);
 		//solver.setCGInit(0.5);

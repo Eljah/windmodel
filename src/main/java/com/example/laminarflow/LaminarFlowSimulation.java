@@ -5,7 +5,7 @@ import edu.uta.futureye.algebra.solver.Solver;
 import edu.uta.futureye.core.Mesh;
 import edu.uta.futureye.core.Node;
 import edu.uta.futureye.core.NodeType;
-import edu.uta.futureye.io.MeshReader;
+import edu.uta.futureye.io.MeshReader2;
 import edu.uta.futureye.io.MeshWriter;
 import edu.uta.futureye.lib.weakform.WeakFormNavierStokes3D;
 import edu.uta.futureye.lib.assembler.AssemblerVector;
@@ -24,7 +24,7 @@ import java.util.Arrays;
 public class LaminarFlowSimulation {
     public static void main(String[] args) {
         // Загрузка готовой сетки из файла
-        MeshReader reader = new MeshReader("grids/benchmark_cylinder3_3D.grd");
+        MeshReader2 reader = new MeshReader2("grids/benchmark_cylinder3_3D.grd");
         Mesh mesh = reader.read3DMesh();
 
         // Обновление свойств сетки в цилиндрической области

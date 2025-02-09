@@ -7,7 +7,7 @@ import edu.uta.futureye.core.Mesh;
 import edu.uta.futureye.core.NodeType;
 import edu.uta.futureye.core.intf.FiniteElement;
 import edu.uta.futureye.function.intf.MathFunc;
-import edu.uta.futureye.io.MeshReader;
+import edu.uta.futureye.io.MeshReader2;
 import edu.uta.futureye.io.MeshWriter;
 import edu.uta.futureye.lib.assembler.Assembler;
 import edu.uta.futureye.lib.element.FELinearTriangle;
@@ -24,7 +24,7 @@ import static edu.uta.futureye.function.FMath.y;
 public class LaplaceGlobalAssemble {
     public void run() {
         // 1.Read in mesh
-        MeshReader reader = new MeshReader("grids/triangle.grd");
+        MeshReader2 reader = new MeshReader2("grids/triangle.grd");
         Mesh mesh = reader.read2DMesh();
         // Compute geometry relationship between nodes and elements
         mesh.computeNodeBelongsToElements();
@@ -36,7 +36,7 @@ public class LaplaceGlobalAssemble {
 
         // 3. Weak form definition
         FiniteElement fe = new FELinearTriangle(); // Linear triangular finite element
-        final MathFunc f = (x .multiply(x).plus(y.multiply( y))).multiply(-2).plus(36) ; //Right hand side (RHS)
+        final MathFunc f = (x .multiply(x).A(y.multiply( y))).multiply(-2).A(36) ; //Right hand side (RHS)
         WeakForm wf = new WeakForm(fe,
                 (u,v) -> grad(u, "x", "y").dot(grad(v, "x", "y")),
                 v -> f.multiply(v)

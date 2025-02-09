@@ -14,7 +14,7 @@ import edu.uta.futureye.function.FMath;
 import edu.uta.futureye.function.MultiVarFunc;
 import edu.uta.futureye.function.basic.FC;
 import edu.uta.futureye.function.intf.MathFunc;
-import edu.uta.futureye.io.MeshReader;
+import edu.uta.futureye.io.MeshReader2;
 import edu.uta.futureye.io.MeshWriter;
 import edu.uta.futureye.lib.assembler.AssemblerScalar;
 import edu.uta.futureye.lib.element.FELinearTetrahedron;
@@ -31,7 +31,7 @@ public class Laplace3DTest {
 	
 	public static void triangleTest() {
 		String meshName = "block1";
-		MeshReader reader = new MeshReader("grids/block1.grd");
+		MeshReader2 reader = new MeshReader2("grids/block1.grd");
 		Mesh mesh = reader.read3DMesh(); //3D
 		mesh.computeNodeBelongsToElements(); //worked in 3D
 		
@@ -152,7 +152,7 @@ public class Laplace3DTest {
 	
 	public static void triangleTest_WeakFormxD() {
 		String meshName = "block1";
-		MeshReader reader = new MeshReader(meshName+".grd");
+		MeshReader2 reader = new MeshReader2(meshName+".grd");
 		Mesh mesh = reader.read3DMesh(); //3D
 		mesh.computeNodeBelongsToElements(); //worked in 3D
 		
@@ -219,7 +219,7 @@ public class Laplace3DTest {
 		String meshName = "human_phantom3D";
 		//String meshName = "stokes_cavity3d";
 		//String meshName = "stokes_cavity3d2";
-		MeshReader reader = new MeshReader(meshName+".grd");
+		MeshReader2 reader = new MeshReader2(meshName+".grd");
 		Mesh mesh = reader.read3DMesh(); //3D
 		mesh.computeNodeBelongsToElements(); //worked in 3D
 		mesh.computeGlobalEdge();

@@ -2,7 +2,6 @@ package com.example.laminarflow;
 
 import org.jzy3d.chart.AWTChart;
 import org.jzy3d.chart.ChartLauncher;
-import org.jzy3d.chart.factories.AWTChartComponentFactory;
 import org.jzy3d.chart.factories.AWTChartFactory;
 import org.jzy3d.colors.Color;
 import org.jzy3d.maths.Coord3d;

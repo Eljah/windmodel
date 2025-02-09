@@ -16,7 +16,11 @@ public class NavierStokes3DVectors {
         public static void main(String[] args) {
             try {
                 // Читаем данные точек и векторов скорости
-                List<LineStrip> velocityVectors = readVelocityData("D:\\Java\\paysoft\\windmodel\\NavierStokesBox3D\\grids\\stokes_cavity3d2_uvw_final_t001.dat");
+                //List<LineStrip> velocityVectors = readVelocityData("D:\\Java\\paysoft\\windmodel\\NavierStokesBox3D\\grids\\stokes_cavity3d2_uvw_final_t001.dat");
+                //D:\Java\paysoft\windmodel\NavierStokesBox3D\grids\stokes_cavity3d2_uvw01_00.dat
+                //List<LineStrip> velocityVectors = readVelocityData("D:\\Java\\paysoft\\windmodel\\NavierStokesBox3D\\grids\\stokes_cavity3d2_uvw01_00.dat");
+                //D:\Java\paysoft\windmodel\NavierStokesBox3D\grids\stokes_cavity3d2_uvw_final_t5.dat
+                List<LineStrip> velocityVectors = readVelocityData("D:\\Java\\paysoft\\windmodel\\NavierStokesBox3D\\grids\\stokes_cavity3d2_uvw01_01.dat");
 
                 // Создаем график
                 AWTChart chart = (AWTChart) new AWTChartFactory().newChart(Quality.Nicest());
