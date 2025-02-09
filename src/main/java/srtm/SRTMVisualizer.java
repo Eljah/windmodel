@@ -1,8 +1,8 @@
 package srtm;
 
-import org.geotools.referencing.GeodeticCalculator;
 import org.jzy3d.chart.AWTChart;
 import org.jzy3d.chart.Chart;
+import org.jzy3d.chart.ChartLauncher;
 import org.jzy3d.chart.factories.AWTChartFactory;
 import org.jzy3d.colors.Color;
 import org.jzy3d.colors.ColorMapper;
@@ -14,16 +14,19 @@ import org.jzy3d.plot3d.builder.SurfaceBuilder;
 import org.jzy3d.plot3d.builder.concrete.OrthonormalGrid;
 import org.jzy3d.plot3d.primitives.Shape;
 import org.jzy3d.plot3d.rendering.canvas.Quality;
-import org.json.JSONArray;
-import org.json.JSONObject;
 
 import javax.swing.*;
-import java.awt.geom.Point2D;
-import java.io.IOException;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
 import java.net.URI;
+import java.net.URL;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 public class SRTMVisualizer {
     public static void main(String[] args) {
@@ -44,41 +47,31 @@ public class SRTMVisualizer {
         double longitude = Double.parseDouble(parts[1].trim());
         double radiusKm = Double.parseDouble(parts[2].trim());
 
-        double[][] coordinates = generateCoordinateGrid(latitude, longitude, radiusKm, 10);
-        double[][] srtmData = fetchSRTMData(coordinates);
+        // Генерируем сетку координат вокруг заданной точки с шагом по радиусу
+        int gridSize = 10;  // Сетка 10x10 координат
+        double[][] coordinates = new double[gridSize * gridSize][2];
+        double step = (radiusKm / 111) / gridSize;  // Перевод радиуса в шаг по градусам (приблизительно)
 
+        for (int i = 0; i < gridSize; i++) {
+            for (int j = 0; j < gridSize; j++) {
+                coordinates[i * gridSize + j][0] = latitude + (i - gridSize / 2) * step;
+                coordinates[i * gridSize + j][1] = longitude + (j - gridSize / 2) * step / Math.cos(Math.toRadians(latitude));
+            }
+        }
+
+        // Получаем SRTM данные
+        double[][] srtmData = fetchSRTMData(coordinates);
         if (srtmData == null) {
             JOptionPane.showMessageDialog(null, "Не удалось получить SRTM данные.");
             return;
         }
 
-        Chart chart = build3DChart(srtmData, latitude, longitude, radiusKm);
-        chart.open();
-    }
+        // Обработка или визуализация данных srtmData
+        JOptionPane.showMessageDialog(null, "Данные успешно загружены!");
 
-    private static double[][] generateCoordinateGrid(double latitude, double longitude, double radiusKm, int gridSize) {
-        double[][] coordinates = new double[gridSize * gridSize][2];
-        double stepKm = radiusKm / gridSize;
-
-        GeodeticCalculator calculator = new GeodeticCalculator();
-        for (int i = 0; i < gridSize; i++) {
-            for (int j = 0; j < gridSize; j++) {
-                double offsetX = (i - gridSize / 2) * stepKm;
-                double offsetY = (j - gridSize / 2) * stepKm;
-
-                calculator.setStartingGeographicPoint(longitude, latitude);
-                calculator.setDirection(90, offsetY * 1000);
-                Point2D destY = calculator.getDestinationGeographicPoint();
-
-                calculator.setStartingGeographicPoint(destY.getX(), destY.getY());
-                calculator.setDirection(0, offsetX * 1000);
-                Point2D destX = calculator.getDestinationGeographicPoint();
-
-                coordinates[i * gridSize + j][0] = destX.getY();
-                coordinates[i * gridSize + j][1] = destX.getX();
-            }
-        }
-        return coordinates;
+        // Построение 3D-графика
+        Chart chart = build3DChart(srtmData);
+        ChartLauncher.openChart(chart);
     }
 
     public static double[][] fetchSRTMData(double[][] coordinates) {
@@ -114,22 +107,24 @@ public class SRTMVisualizer {
             } else {
                 throw new RuntimeException("Ошибка: " + response.statusCode() + " — " + response.body());
             }
-        } catch (IOException | InterruptedException e) {
+        } catch (Exception e) {
             e.printStackTrace();
             return null;
         }
     }
 
-    private static Chart build3DChart(double[][] srtmData, double latitude, double longitude, double radiusKm) {
-        int rows = (int) Math.sqrt(srtmData.length);
-        int cols = rows;
+
+    // Метод для построения 3D-графика
+    private static Chart build3DChart(double[][] srtmData) {
+        int rows = srtmData.length;
+        int cols = srtmData[0].length;
 
         Mapper mapper = new Mapper() {
             @Override
             public double f(double x, double y) {
                 int xi = Math.min((int) x, rows - 1);
                 int yi = Math.min((int) y, cols - 1);
-                return srtmData[xi * cols + yi][0];
+                return srtmData[xi][yi];
             }
         };
 
@@ -137,15 +132,17 @@ public class SRTMVisualizer {
         Range rangeY = new Range(0, cols);
         OrthonormalGrid grid = new OrthonormalGrid(rangeX, 100, rangeY, 100);
 
-        Shape surface = new SurfaceBuilder().orthonormal(grid, mapper);
+        Shape surface = new org.jzy3d.plot3d.builder.SurfaceBuilder().orthonormal(grid, mapper);
         surface.setColorMapper(new ColorMapper(new ColorMapRainbow(), surface.getBounds().getZmin(), surface.getBounds().getZmax()));
         surface.setWireframeDisplayed(true);
         surface.setWireframeColor(Color.BLACK);
 
         AWTChartFactory factory = new AWTChartFactory();
-        Chart chart = factory.newChart(Quality.Advanced());
+        Chart chart = (AWTChart) new AWTChartFactory().newChart(Quality.Advanced());
         chart.getScene().getGraph().add(surface);
 
         return chart;
     }
+
+
 }
