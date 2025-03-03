@@ -356,22 +356,23 @@ public class Utils {
 		return rlt;
 	}
 	public static MathFunc interpolateOnElement(MathFunc fun, Element e) {
-		if(fun == null) throw new FutureyeException("fun should not be null");
+		if (fun == null) throw new FutureyeException("Function is null");
 
-		System.out.println("Interpolating function on element ID: " + e.globalIndex);
-		System.out.println("Function: " + fun);
-		System.out.println("Nodes count: " + e.nodes.size());
+		System.out.println("Interpolating function on element:");
+		System.out.println("  Element ID: " + e.globalIndex);
+		System.out.println("  Function class: " + fun.getClass().getSimpleName());
+		System.out.println("  Nodes count: " + e.nodes.size());
 
-		System.out.println("Interpolating function on element ID: " + e.globalIndex);
-		System.out.println("Function class: " + (fun != null ? fun.getClass().getSimpleName() : "NULL"));
-
-
-		for (int i = 0; i < e.nodes.size(); i++) {
-			System.out.println("Node " + i + " index: " + e.nodes.at(i+1).globalIndex);
+		for (int i = 1; i <= e.nodes.size(); i++) {
+			Node node = e.nodes.at(i);
+			System.out.println("  Node " + i + ": index=" + node.globalIndex + ", coordinates=" + Arrays.toString(node.coords()));
 		}
 
-		if(fun.isConstant())
+		if (fun.isConstant()) {
 			return fun;
+		}
+
+
 		MathFunc rlt = new FC(0.0);
 //		int nNode = e.nodes.size();
 //		for(int i=1;i<=nNode;i++) {
@@ -397,6 +398,10 @@ public class Utils {
 					index = DOFs.at(1).getGlobalIndex();
 				Variable var = Variable.createFrom(fun, p, index);
 				var.setElement(e);
+				if (index >= e.dim()) {
+					System.out.println("Index " + index + " is out of bounds for vector size " + e.dim());
+					continue;  // Пропустить этот узел
+				}
 				MathFunc PValue = new FC(fun.apply(var));
 				rlt = rlt.A(PValue.M(sf));			
 			}
@@ -415,6 +420,10 @@ public class Utils {
 					index = DOFs.at(1).getGlobalIndex();
 				Variable var = Variable.createFrom(fun, p, index);
 				var.setElement(e);
+				if (index >= e.dim()) {
+					System.out.println("Index " + index + " is out of bounds for vector size " + e.dim());
+					continue;  // Пропустить этот узел
+				}
 				MathFunc PValue = new FC(fun.apply(var));
 				rlt = rlt.A(PValue.M(sf));	
 			}
@@ -427,12 +436,19 @@ public class Utils {
 				ScalarShapeFunction sf = entry.getValue();
 				int index = 0;
 				//当fun是向量值函数时，函数的值靠下标获得，应该获取结点上自由度的全局编号
+				//int localNodeIndex = e.getLocalIndex(e.getNode(p));
+				//DOFList DOFs = e.getNodeDOFList(localNodeIndex);
+				//Variable var = Variable.createFrom(fun, p, index);
 				int localNodeIndex = e.getLocalIndex(e.getNode(p));
 				DOFList DOFs = e.getNodeDOFList(localNodeIndex);
-				if(DOFs != null)
-					index = DOFs.at(1).getGlobalIndex();
+				if(DOFs != null && DOFs.size() > 0) { index = DOFs.at(1).getGlobalIndex(); }
+				if(index == 0) { index = e.getNode(p).globalIndex; }
 				Variable var = Variable.createFrom(fun, p, index);
 				var.setElement(e);
+				if (index >= e.dim()) {
+					System.out.println("Index " + index + " is out of bounds for vector size " + e.dim());
+					continue;  // Пропустить этот узел
+				}
 				MathFunc PValue = new FC(fun.apply(var));
 				rlt = rlt.A(PValue.M(sf));			
 			}
@@ -1027,18 +1043,16 @@ public class Utils {
 							setDirichlet(stiff, load, dof.getGlobalIndex(),diri.apply(v));
 						}
 					}
-				} else if(ge instanceof Volume) {
-					//3D单元（体）上的自由度，其Dirichlet边界用结点来计算推出，而不需要专门标记单元
-					VertexList vs = ((GeoEntity3D) ge).getVertices();
-					for(int k=1;k<=vs.size();k++) {
-						Node n = vs.at(k).globalNode();
-						if(NodeType.Dirichlet == n.getNodeType()) {
-							Variable v = Variable.createFrom(diri, n, 0);
-							setDirichlet(stiff, load, dof.getGlobalIndex(),diri.apply(v));
-						}
+				} else if (ge instanceof Volume) {
+					Volume volume = (Volume) ge;
+					ObjList<Vertex> vertices = volume.getVertices();
+					if (vertices.size() == 4) {  // Предполагается, что это тетраэдр
+						double volumeValue = Utils.getTetrahedronVolume(vertices);
+						System.out.println("Computed volume for tetrahedron: " + volumeValue);
+					} else {
+						throw new FutureyeException("Unsupported Volume element: Expected tetrahedron with 4 vertices.");
 					}
-				}
-			}
+				}}
 		}
 	}
 

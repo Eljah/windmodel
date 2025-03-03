@@ -35,7 +35,7 @@ public class T12NavierStokesBox3D {
     protected VecMathFunc diri = null;
     protected VecMathFunc U = new SpaceVectorFunction(3);
 
-    protected double dt = 0.5;
+    protected double dt = 0.0001;
     protected double nu = 0.001;
     protected double cylinderRadius = 0.2;
     protected double cylinderCenterX = 0.5;

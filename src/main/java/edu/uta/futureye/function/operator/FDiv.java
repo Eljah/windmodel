@@ -6,6 +6,7 @@
 package edu.uta.futureye.function.operator;
 
 
+import edu.uta.futureye.algebra.intf.Vector;
 import edu.uta.futureye.function.VariableArray;
 import edu.uta.futureye.function.basic.Vector2MathFunc;
 import edu.uta.futureye.function.intf.MathFunc;
@@ -38,14 +39,16 @@ public class FDiv extends FBinaryOp {
 		System.out.println("Numerator: " + this.arg1.getClass().getSimpleName());
 		System.out.println("Denominator: " + this.arg2.getClass().getSimpleName());
 
-		System.out.println("FDiv apply() checking numerator before division:");
-		System.out.println("Numerator class: " + this.arg1.getClass().getSimpleName());
-		if (this.arg1 instanceof Vector2MathFunc) {
-			Vector2MathFunc vecFunc = (Vector2MathFunc) this.arg1;
-			System.out.println("Vector2MathFunc details: " + vecFunc.getVector());
-			System.out.println("Vector2MathFunc dimension: " + vecFunc.getVector().getDim());
-		}
+		System.out.println("FDiv apply() called with:");
+		System.out.println("Numerator: " + arg1.getClass().getSimpleName());
+		System.out.println("Denominator: " + arg2.getClass().getSimpleName());
 
+		if (arg1 instanceof Vector2MathFunc) {
+			Vector2MathFunc vecFunc = (Vector2MathFunc) arg1;
+			Vector vec = vecFunc.getVector();
+			System.out.println("Numerator Vector2MathFunc vector size: " + vec.getDim());
+			System.out.println("Numerator Vector2MathFunc contents: " + vec);
+		}
 
 		return arg1.apply(ap,args) / arg2.apply(ap, args);
 	}

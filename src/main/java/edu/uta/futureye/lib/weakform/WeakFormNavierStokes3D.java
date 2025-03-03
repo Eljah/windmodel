@@ -91,6 +91,12 @@ public class WeakFormNavierStokes3D extends AbstractVectorWeakForm {
 			}
 		}
 
+		System.out.println("Setting g_f: " + (f != null ? f.getClass().getSimpleName() : "NULL"));
+		if (f != null) {
+			System.out.println("g_f.get(1): " + (f.get(1) != null ? f.get(1).getClass().getSimpleName() : "NULL"));
+			System.out.println("g_f.get(2): " + (f.get(2) != null ? f.get(2).getClass().getSimpleName() : "NULL"));
+			System.out.println("g_f.get(3): " + (f.get(3) != null ? f.get(3).getClass().getSimpleName() : "NULL"));
+		}
 
 		this.g_f = f;
 	}
@@ -192,6 +198,21 @@ public class WeakFormNavierStokes3D extends AbstractVectorWeakForm {
 
 	@Override
 	public MathFunc rightHandSide(Element e, ItemType itemType) {
+		System.out.println("rightHandSide called, g_f class: " + (g_f != null ? g_f.getClass().getSimpleName() : "NULL"));
+
+		if (g_f != null) {
+			System.out.println("Checking g_f components before interpolation:");
+			for (int i = 1; i <= 3; i++) {
+				if (g_f.get(i) == null) {
+					System.out.println("g_f.get(" + i + ") is NULL!");
+				} else {
+					System.out.println("g_f.get(" + i + ") class: " + g_f.get(i).getClass().getSimpleName());
+					System.out.println("g_f.get(" + i + ") details: " + g_f.get(i));
+				}
+			}
+		}
+
+
 		if(itemType==ItemType.Domain)  {
 			//System.out.println("g_f: " + (g_f != null ? "Exists" : "NULL"));
 			//System.out.println("g_f.get(1): " + (g_f != null && g_f.get(1) != null ? "Exists" : "NULL"));
@@ -201,15 +222,25 @@ public class WeakFormNavierStokes3D extends AbstractVectorWeakForm {
 			//System.out.println("g_f.get(1) value: " + g_f.get(1).apply(new Variable().setIndex(1)));
 			//System.out.println("g_f.get(2) value: " + g_f.get(2).apply(new Variable().setIndex(1)));
 			//System.out.println("g_f.get(3) value: " + g_f.get(3).apply(new Variable().setIndex(1)));
-			System.out.println("rightHandSide called, g_f class: " + (g_f != null ? g_f.getClass().getSimpleName() : "NULL"));
-			System.out.println("Function details: " + g_f.get(1));
+			System.out.println("Domain: rightHandSide called, g_f class: " + (g_f != null ? g_f.getClass().getSimpleName() : "NULL"));
+			System.out.println("Border: Function details: " + g_f.get(1));
 
-			System.out.println("Checking g_f components before interpolation:");
+			System.out.println("Border: Checking g_f components before interpolation:");
 			for (int i = 1; i <= 3; i++) {
-				System.out.println("g_f.get(" + i + ") class: " + g_f.get(i).getClass().getSimpleName());
-				System.out.println("g_f.get(" + i + ") details: " + g_f.get(i));
+				System.out.println("Border: g_f.get(" + i + ") class: " + g_f.get(i).getClass().getSimpleName());
+				System.out.println("Border: g_f.get(" + i + ") details: " + g_f.get(i));
 			}
 
+			System.out.println("Border: rightHandSide called, g_f class: " + (g_f != null ? g_f.getClass().getSimpleName() : "NULL"));
+			if (g_f != null) {
+				System.out.println("Border: Checking g_f components before interpolation:");
+				System.out.println("Border: g_f.get(1) class: " + (g_f.get(1) != null ? g_f.get(1).getClass().getSimpleName() : "NULL"));
+				System.out.println("Border: g_f.get(1) details: " + g_f.get(1));
+				System.out.println("Border: g_f.get(2) class: " + (g_f.get(2) != null ? g_f.get(2).getClass().getSimpleName() : "NULL"));
+				System.out.println("Border: g_f.get(2) details: " + g_f.get(2));
+				System.out.println("Border: g_f.get(3) class: " + (g_f.get(3) != null ? g_f.get(3).getClass().getSimpleName() : "NULL"));
+				System.out.println("Border: g_f.get(3) details: " + g_f.get(3));
+			}
 
 			MathFunc f1 = Utils.interpolateOnElement(g_f.get(1), e);
 			MathFunc f2 = Utils.interpolateOnElement(g_f.get(2), e);
@@ -217,8 +248,32 @@ public class WeakFormNavierStokes3D extends AbstractVectorWeakForm {
 			MathFunc v1 = v.get(1), v2 = v.get(2), v3 = v.get(3);
 			//(v1*f1+v2*f2)
 			MathFunc integrand = v1.M(f1).A(v2.M(f2)).A(v3.M(f3));
+			System.out.println("Domain: Interpolated functions created successfully.");
+
 			return integrand;
 		} else if(itemType==ItemType.Border) {
+			System.out.println("Border: rightHandSide called, g_f class: " + (g_f != null ? g_f.getClass().getSimpleName() : "NULL"));
+			System.out.println("Border: Function details: " + g_f.get(1));
+
+			System.out.println("Border: Checking g_f components before interpolation:");
+			for (int i = 1; i <= 3; i++) {
+				System.out.println("Border: g_f.get(" + i + ") class: " + g_f.get(i).getClass().getSimpleName());
+				System.out.println("Border: g_f.get(" + i + ") details: " + g_f.get(i));
+			}
+
+			System.out.println("Border: rightHandSide called, g_f class: " + (g_f != null ? g_f.getClass().getSimpleName() : "NULL"));
+			if (g_f != null) {
+				System.out.println("Border: Border: Checking g_f components before interpolation:");
+				System.out.println("Border: g_f.get(1) class: " + (g_f.get(1) != null ? g_f.get(1).getClass().getSimpleName() : "NULL"));
+				System.out.println("Border: g_f.get(1) details: " + g_f.get(1));
+				System.out.println("Border: g_f.get(2) class: " + (g_f.get(2) != null ? g_f.get(2).getClass().getSimpleName() : "NULL"));
+				System.out.println("Border: g_f.get(2) details: " + g_f.get(2));
+				System.out.println("Border: g_f.get(3) class: " + (g_f.get(3) != null ? g_f.get(3).getClass().getSimpleName() : "NULL"));
+				System.out.println("Border: g_f.get(3) details: " + g_f.get(3));
+			}
+
+
+
 			Element be = e;
 			MathFunc v1 = v.get(1), v2 = v.get(2), v3 = v.get(3), p  = v.get(4);
 			//Robin:  - k*u_n = d*u - p\vec{n}
@@ -227,6 +282,7 @@ public class WeakFormNavierStokes3D extends AbstractVectorWeakForm {
 			Vector n = face.getNormVector();
 			MathFunc n1 = C(-1.0*n.get(1)), n2 = C(-1.0*n.get(2)), n3 = C(-1.0*n.get(3));
 			MathFunc borderIntegrand = p.M(v1.M(n1)).A(p.M(v2.M(n2))).A(p.M(v3.M(n3)));
+			System.out.println("Border: Interpolated functions created successfully.");
 			return borderIntegrand;
 		}
 		return null;

@@ -13,6 +13,7 @@ import edu.uta.futureye.util.FutureyeException;
 import edu.uta.futureye.util.Tools;
 import edu.uta.futureye.util.Utils;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -144,9 +145,33 @@ public class Vector2MathFunc extends MultiVarFunc {
 		int index = v.getIndex();
 		int nDim = vec.getDim();
 
+		System.out.println("Applying Vector2MathFunc, vector length: " + nDim);
+		System.out.println("Vector contents: " + vec);
+		System.out.println("Accessing index: " + index);
+
+		if (nDim == 0) {
+			throw new IllegalStateException("Vector2MathFunc: SparseVector is empty!");
+		}
+
+		if (index >= nDim || index < 0) {
+			throw new ArrayIndexOutOfBoundsException("Index " + index + " out of bounds for vector size " + nDim);
+		}
+
 		System.out.println("Applying Vector2MathFunc, vector length: " + this.vec.getDim());
 		System.out.println("Vector contents: " + this.vec);
 		System.out.println("Accessing index: " + index);
+
+		if (mesh != null) {
+			System.out.println("Mesh size: " + mesh.getNodeList().size());
+			System.out.println("Variable coordinates: " + Arrays.toString(v.getVarValues()));
+
+			Element e = mesh.getElementByCoord(v.getVarValues());
+			if (e == null) {
+				throw new IllegalStateException("No element found for coordinates: " + Arrays.toString(v.getVarValues()));
+			}
+			System.out.println("Element found: " + e.globalIndex);
+		}
+
 
 		if(mesh == null) { //完全依靠index来求值
 			if(index > 0 && index <= nDim)

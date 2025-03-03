@@ -27,6 +27,7 @@
         <repository>
             <id>geotools</id>
             <url>https://repo.osgeo.org/repository/release/</url>
+<!--            <url>https://repo.boundlessgeo.com/main</url>-->
             <releases>
                 <enabled>true</enabled>
             </releases>
@@ -110,10 +111,25 @@
         <dependency>
             <groupId>org.geotools</groupId>
             <artifactId>gt-main</artifactId>
-            <version>25.0</version>
+            <version>27.0</version>
+<!--            <version>25.0</version>-->
+<!--            <version>22.2</version>-->
         </dependency>
 
 
+        <!-- JFreeChart для 2D-графиков -->
+        <dependency>
+            <groupId>org.jfree</groupId>
+            <artifactId>jfreechart</artifactId>
+            <version>1.5.3</version>
+        </dependency>
+
+        <!-- JCommon (необходим для JFreeChart) -->
+        <dependency>
+            <groupId>org.jfree</groupId>
+            <artifactId>jcommon</artifactId>
+            <version>1.0.24</version>
+        </dependency>
 
 
 

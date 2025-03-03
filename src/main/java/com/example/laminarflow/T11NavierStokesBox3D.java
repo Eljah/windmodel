@@ -63,6 +63,8 @@ public class T11NavierStokesBox3D {
 	protected Utils utils = new Utils();
 
 	protected Vector2MathFunc vector2MathFunc = new Vector2MathFunc(new SpaceVector());
+
+	protected Tools tools = new Tools();
 	
 	//delta t
 	protected double dt = 0.02;
@@ -83,12 +85,20 @@ public class T11NavierStokesBox3D {
 		//Read mesh from input file
 		//file = "stokes_cavity3d";//[0,1]*[0,1] 8*8*8
 		file = "grids/stokes_cavity3d2";//[0,1]*[0,1] 10*10*10
-		
+
 		MeshReader reader = new MeshReader(file+".grd");
 		MeshReader reader2 = new MeshReader(file+".grd");
 		mesh = reader.read3DMesh();
 		meshOld = reader2.read3DMesh();
 		mesh.nVertex = mesh.getNodeList().size();
+
+		if (mesh.getNodeList().size() != meshOld.getNodeList().size()) {
+			System.out.println("Warning: Mesh and meshOld have different node counts.");
+		}
+
+		if (mesh.getElementList().size() != meshOld.getElementList().size()) {
+			System.out.println("Warning: Mesh and meshOld have different element counts.");
+		}
 
 		//Geometry relationship
 		mesh.computeNodeBelongsToElements();
@@ -173,6 +183,12 @@ public class T11NavierStokesBox3D {
 		System.out.println("A.getBlock(4,4) dim: " + stiff.getBlock(4,4).getRowDim());
 		System.out.println("f.getBlock(4) dim: " + load.getBlock(4).getDim());
 
+		if (stiff.getBlock(4, 4).getRowDim() != load.getBlock(4).getDim()) {
+			System.out.println("Error: Mismatch in dimensions between stiffness matrix and load vector.");
+			return null;
+		}
+
+
 		SchurComplementStokesSolver solver = 
 			new SchurComplementStokesSolver(stiff,load);
 		//solver.setCGInit(0.5);
@@ -216,12 +232,20 @@ public class T11NavierStokesBox3D {
 		if(bSteady) startTimeStep=0;
 		
 		if(startTimeStep>0) {
+//			Vector vecU = DataReader.readVector(String.format("./%s/%s_uvw_final_t%03d.dat",
+//					outputFolder,file,startTimeStep),3);
+//			Vector vecV = DataReader.readVector(String.format("./%s/%s_uvw_final_t%03d.dat",
+//					outputFolder,file,startTimeStep),4);
+//			Vector vecW = DataReader.readVector(String.format("./%s/%s_uvw_final_t%03d.dat",
+//					outputFolder,file,startTimeStep),5);
+
 			Vector vecU = DataReader.readVector(String.format("./%s/%s_uvw_final_t%03d.dat",
-					outputFolder,file,startTimeStep),3);
+					outputFolder, file, startTimeStep), 1);
 			Vector vecV = DataReader.readVector(String.format("./%s/%s_uvw_final_t%03d.dat",
-					outputFolder,file,startTimeStep),4);
+					outputFolder, file, startTimeStep), 2);
 			Vector vecW = DataReader.readVector(String.format("./%s/%s_uvw_final_t%03d.dat",
-					outputFolder,file,startTimeStep),5);
+					outputFolder, file, startTimeStep), 3);
+
 			U.set(1, new Vector2MathFunc(vecU));
 			U.set(2, new Vector2MathFunc(vecV));
 			U.set(3, new Vector2MathFunc(vecW));
@@ -248,6 +272,14 @@ public class T11NavierStokesBox3D {
 				
 				//Compute norm of delta_u (not including delta_v)
 				int dim = u.getBlock(1).getDim();
+
+				int expectedSize = mesh.getNodeList().size();
+				if (dim != expectedSize) {
+					System.out.println("Warning: SparseVector size mismatch. Expected size: " + expectedSize + ", but got: " + dim);
+					dim = expectedSize;
+				}
+
+
 				SparseVector delta_u = new SparseVectorHashMap(dim);
 				for(int i=1;i<=dim;i++)
 					delta_u.set(i, 
@@ -263,6 +295,13 @@ public class T11NavierStokesBox3D {
 				if(delta_u.norm2() < this.nonlinearError) {
 					String s = "_t%03d";
 					if(bSteady) s = "_steady";
+
+					System.out.println("< u.getBlock(4).getDim() = " + u.getBlock(4).getDim());
+					System.out.println("< mesh.getElementList().size() = " + mesh.getElementList().size());
+					System.out.println("< mesh.getNodeList().size() = " + mesh.getNodeList().size());
+
+
+
 					Tools.plotVector(mesh, outputFolder, String.format("%s_uvw_final"+s+".dat",file,time),
 							u.getBlock(1), u.getBlock(2), u.getBlock(3));
 					Tools.plotVector(meshOld, outputFolder, String.format("%s_p_final"+s+".dat",file,time), 
@@ -272,6 +311,11 @@ public class T11NavierStokesBox3D {
 					else
 						break;
 				} else {
+					System.out.println("> u.getBlock(4).getDim() = " + u.getBlock(4).getDim());
+					System.out.println("> mesh.getElementList().size() = " + mesh.getElementList().size());
+					System.out.println("> mesh.getNodeList().size() = " + mesh.getNodeList().size());
+
+
 					Tools.plotVector(mesh, outputFolder, String.format("%s_uvw%02d_%02d.dat",file,time,iter), 
 							u.getBlock(1), u.getBlock(2), u.getBlock(3));
 					Tools.plotVector(meshOld, outputFolder, String.format("%s_p%02d_%02d.dat",file,time,iter), 

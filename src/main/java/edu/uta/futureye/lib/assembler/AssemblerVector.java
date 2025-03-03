@@ -98,9 +98,34 @@ public class AssemblerVector implements AssemblerOld {
 	 * @param load
 	 */
 	public void assembleGlobal(Element e, Matrix stiff, Vector load) {
+
+
+		System.out.println("Assembling element " + e.globalIndex);
 		DOFList DOFs = e.getAllDOFList(DOFOrder.NEFV);
 		int nDOFs = DOFs.size();
-		
+		System.out.println("  Number of DOFs: " + DOFs.size());
+
+		for (int i = 1; i <= DOFs.size(); i++) {
+			DOF dofI = DOFs.at(i);
+			System.out.println("  DOF " + i + ": Global index = " + dofI.getGlobalIndex() + ", VVF component = " + dofI.getVVFComponent());
+
+				Object owner = dofI.getOwner();
+
+				if (!(owner instanceof Node)) {
+					System.out.println("DOF " + i + " has an owner of type: " + owner.getClass().getName());
+				} else {
+					Node node = dofI.getNodeOwner();
+					System.out.println("    Node owner: index = " + node.globalIndex + ", dim = " + node.dim());
+				}
+
+//			if (owner instanceof Volume) {
+//				System.out.println("DOF " + i + " has an owner of type: Volume");
+//				// Логика обработки DOF для Volume, если это необходимо
+//				continue;  // Пропустить такие DOF или обработать иначе
+//			}
+		}
+
+
 		//Update Jacobin on e
 		e.updateJacobin();
 		
@@ -108,8 +133,30 @@ public class AssemblerVector implements AssemblerOld {
 		for(int i=1;i<=nDOFs;i++) {
 			DOFs.at(i).getVSF().assignElement(e);
 		}
-		
+
+		if (weakForm instanceof WeakFormNavierStokes3D) {
+			WeakFormNavierStokes3D wf = (WeakFormNavierStokes3D) weakForm;
+			System.out.println("Before preprocess: Assembling vector with g_f: " + (wf.getF() != null ? wf.getF().getClass().getSimpleName() : "NULL"));
+
+			if (wf.getF() != null) {
+				for (int j = 1; j <= 3; j++) {
+					System.out.println("g_f.get(" + j + "): " + (wf.getF().get(j) != null ? wf.getF().get(j).getClass().getSimpleName() : "NULL"));
+				}
+			}
+		}
+
 		weakForm.preProcess(e);
+
+		if (weakForm instanceof WeakFormNavierStokes3D) {
+			WeakFormNavierStokes3D wf = (WeakFormNavierStokes3D) weakForm;
+			System.out.println("After preprocess: Assembling vector with g_f: " + (wf.getF() != null ? wf.getF().getClass().getSimpleName() : "NULL"));
+
+			if (wf.getF() != null) {
+				for (int j = 1; j <= 3; j++) {
+					System.out.println("g_f.get(" + j + "): " + (wf.getF().get(j) != null ? wf.getF().get(j).getClass().getSimpleName() : "NULL"));
+				}
+			}
+		}
 
 		//所有自由度双循环
 		for(int i=1;i<=nDOFs;i++) {
