@@ -24,6 +24,8 @@ public class NavierStokesSolver {
         this.boundaryConditions = new BoundaryConditions(grid, windSpeed, windDirection, terrain);
         this.executor = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors());
 
+        // Логирование переданных параметров
+        Logger logger = Logger.getLogger(NavierStokesSolver.class.getName());
         logger.info("Navier-Stokes Solver initialized.");
         logger.info("Grid Size: " + NX + "x" + NY + "x" + NZ);
         logger.info("Wind Speed: " + windSpeed + " m/s, Wind Direction: " + windDirection + " degrees");

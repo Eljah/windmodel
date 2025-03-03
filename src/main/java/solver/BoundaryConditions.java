@@ -1,5 +1,7 @@
 package solver;
 
+import java.util.logging.Logger;
+
 public class BoundaryConditions {
     private final Grid3D grid;
     private final double windSpeed;
@@ -14,46 +16,56 @@ public class BoundaryConditions {
     }
 
     public void applyBoundaryConditions() {
-        int NX = grid.getNX();
-        int NY = grid.getNY();
-        int NZ = grid.getNZ();
+        Logger logger = Logger.getLogger(BoundaryConditions.class.getName());
 
-        double windX = windSpeed * Math.cos(Math.toRadians(windDirection));
-        double windY = windSpeed * Math.sin(Math.toRadians(windDirection));
+        // Вектор скорости по направлению ветра
+        double ux = windSpeed * Math.cos(Math.toRadians(windDirection));
+        double vy = windSpeed * Math.sin(Math.toRadians(windDirection));
 
-        // Учет рельефа с защитой границ
-        for (int i = 0; i < NX; i++) {
-            for (int j = 0; j < NY; j++) {
-                int groundLevel = Math.min((int) terrain[i % terrain.length][j % terrain[0].length], NZ - 1);
-                for (int k = 0; k <= groundLevel; k++) {
-                    grid.setVelocityU(i, j, k, 0);
-                    grid.setVelocityV(i, j, k, 0);
-                    grid.setVelocityW(i, j, k, 0);
-                }
+        logger.info("Applying boundary conditions...");
+        logger.info("Calculated wind components: Ux = " + ux + ", Vy = " + vy);
+
+        // Входное условие: ветер входит через X=0 и Y=0
+        int inletX = 0; // Левая грань
+        int inletY = 0; // Нижняя грань
+
+        for (int j = 0; j < grid.getNY(); j++) {
+            for (int k = 0; k < grid.getNZ(); k++) {
+                grid.setVelocityU(inletX, j, k, ux); // Ветер входит слева
+                grid.setVelocityV(inletX, j, k, vy);
+                grid.setVelocityW(inletX, j, k, 0);
             }
         }
 
-        // Входной поток с защитой границ
-        for (int j = 0; j < NY; j++) {
-            for (int k = 0; k < NZ; k++) {
-                if (j < NX && k < NZ) {
-                    grid.setVelocityU(0, j, k, windX);
-                    grid.setVelocityV(0, j, k, windY);
-                }
+        for (int i = 0; i < grid.getNX(); i++) {
+            for (int k = 0; k < grid.getNZ(); k++) {
+                grid.setVelocityU(i, inletY, k, ux);
+                grid.setVelocityV(i, inletY, k, vy); // Ветер входит снизу
+                grid.setVelocityW(i, inletY, k, 0);
             }
         }
 
-        // Обрабатываем края ящика с защитой от выхода за пределы
-        for (int i = 0; i < NX; i++) {
-            for (int j = 0; j < NY; j++) {
-                for (int k = 0; k < NZ; k++) {
-                    if (k <= Math.min(terrain[i % terrain.length][j % terrain[0].length], NZ - 1)) {
-                        grid.setVelocityU(i, j, k, 0);
-                        grid.setVelocityV(i, j, k, 0);
-                        grid.setVelocityW(i, j, k, 0);
-                    }
-                }
+        // Выходное условие: ветер выходит через X=max и Y=max
+        int outletX = grid.getNX() - 1; // Правая грань
+        int outletY = grid.getNY() - 1; // Верхняя грань
+
+        for (int j = 0; j < grid.getNY(); j++) {
+            for (int k = 0; k < grid.getNZ(); k++) {
+                grid.setVelocityU(outletX, j, k, grid.getVelocityU()[outletX - 1][j][k]);
+                grid.setVelocityV(outletX, j, k, grid.getVelocityV()[outletX - 1][j][k]);
+                grid.setVelocityW(outletX, j, k, grid.getVelocityW()[outletX - 1][j][k]);
             }
         }
+
+        for (int i = 0; i < grid.getNX(); i++) {
+            for (int k = 0; k < grid.getNZ(); k++) {
+                grid.setVelocityU(i, outletY, k, grid.getVelocityU()[i][outletY - 1][k]);
+                grid.setVelocityV(i, outletY, k, grid.getVelocityV()[i][outletY - 1][k]);
+                grid.setVelocityW(i, outletY, k, grid.getVelocityW()[i][outletY - 1][k]);
+            }
+        }
+
+        logger.info("Boundary conditions applied.");
     }
+
 }
