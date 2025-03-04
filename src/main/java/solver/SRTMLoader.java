@@ -14,7 +14,7 @@ import java.nio.file.Paths;
 import java.util.concurrent.TimeUnit;
 
 public class SRTMLoader {
-    private static final int GRID_SIZE = 24;
+    private static final int GRID_SIZE = 128;
     private static final double CYLINDER_RADIUS_RATIO = 0.25; // 1/4 ширины куба
     private static final double CYLINDER_HEIGHT_RATIO = 0.5;  // 1/2 высоты куба
 
@@ -95,7 +95,7 @@ public class SRTMLoader {
         frame.dispose();
 
         // Вставляем фейковый цилиндр в центр
-        applyFakeCylinder(terrain);
+        //applyFakeCylinder(terrain);
 
         return terrain;
     }

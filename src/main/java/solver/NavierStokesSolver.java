@@ -11,8 +11,9 @@ import java.util.logging.Logger;
 public class NavierStokesSolver {
     private static final Logger logger = Logger.getLogger(NavierStokesSolver.class.getName());
 
-    private static final int NX = 24, NY = 24, NZ = 24;
-    private static final int MAX_ITER = 500;
+    //private static final int NX = 24, NY = 24, NZ = 24;
+    private static final int NX = 128, NY = 128, NZ = 128;
+    private static final int MAX_ITER = 5000;
     private static final double DT = 0.01, VISCOSITY = 0.001;
 
     public final Grid3D grid;
@@ -46,22 +47,53 @@ public class NavierStokesSolver {
         executor.shutdown();
         logger.info("Computation finished.");
     }
-
     private void computeAdvection() {
         executor.submit(() -> {
             double[][][] u = grid.getVelocityU();
             double[][][] v = grid.getVelocityV();
             double[][][] w = grid.getVelocityW();
 
-            for (int i = 1; i < NX - 1; i++)
-                for (int j = 1; j < NY - 1; j++)
+            double[][][] newU = new double[NX][NY][NZ];
+            double[][][] newV = new double[NX][NY][NZ];
+            double[][][] newW = new double[NX][NY][NZ];
+
+            for (int i = 1; i < NX - 1; i++) {
+                for (int j = 1; j < NY - 1; j++) {
                     for (int k = 1; k < NZ - 1; k++) {
-                        u[i][j][k] -= DT * u[i][j][k] * (u[i][j][k] - u[i-1][j][k]);
-                        v[i][j][k] -= DT * v[i][j][k] * (v[i][j][k] - v[i][j-1][k]);
-                        w[i][j][k] -= DT * w[i][j][k] * (w[i][j][k] - w[i][j][k-1]);
+                        double advectU = -DT * (u[i][j][k] * (u[i][j][k] - u[i - 1][j][k]) +
+                                v[i][j][k] * (u[i][j][k] - u[i][j - 1][k]) +
+                                w[i][j][k] * (u[i][j][k] - u[i][j][k - 1]));
+
+                        double advectV = -DT * (u[i][j][k] * (v[i][j][k] - v[i - 1][j][k]) +
+                                v[i][j][k] * (v[i][j][k] - v[i][j - 1][k]) +
+                                w[i][j][k] * (v[i][j][k] - v[i][j][k - 1]));
+
+                        double advectW = -DT * (u[i][j][k] * (w[i][j][k] - w[i - 1][j][k]) +
+                                v[i][j][k] * (w[i][j][k] - w[i][j - 1][k]) +
+                                w[i][j][k] * (w[i][j][k] - w[i][j][k - 1]));
+
+                        newU[i][j][k] = u[i][j][k] + advectU;
+                        newV[i][j][k] = v[i][j][k] + advectV;
+                        newW[i][j][k] = w[i][j][k] + advectW;
                     }
+                }
+            }
+
+            // Обновление значений в сетке вручную через setVelocity*
+            for (int i = 1; i < NX - 1; i++) {
+                for (int j = 1; j < NY - 1; j++) {
+                    for (int k = 1; k < NZ - 1; k++) {
+                        grid.setVelocityU(i, j, k, newU[i][j][k]);
+                        grid.setVelocityV(i, j, k, newV[i][j][k]);
+                        grid.setVelocityW(i, j, k, newW[i][j][k]);
+                    }
+                }
+            }
         });
     }
+
+
+
 
     private void computeDiffusion() {
         executor.submit(() -> {
@@ -69,13 +101,15 @@ public class NavierStokesSolver {
             double[][][] v = grid.getVelocityV();
             double[][][] w = grid.getVelocityW();
 
-            for (int i = 1; i < NX - 1; i++)
-                for (int j = 1; j < NY - 1; j++)
+            for (int i = 1; i < NX - 1; i++) {
+                for (int j = 1; j < NY - 1; j++) {
                     for (int k = 1; k < NZ - 1; k++) {
-                        u[i][j][k] += VISCOSITY * DT * (u[i+1][j][k] - 2*u[i][j][k] + u[i-1][j][k]);
-                        v[i][j][k] += VISCOSITY * DT * (v[i][j+1][k] - 2*v[i][j][k] + v[i][j-1][k]);
-                        w[i][j][k] += VISCOSITY * DT * (w[i][j][k+1] - 2*w[i][j][k] + w[i][j][k-1]);
+                        u[i][j][k] += VISCOSITY * DT * (u[i + 1][j][k] - 2 * u[i][j][k] + u[i - 1][j][k]);
+                        v[i][j][k] += VISCOSITY * DT * (v[i][j + 1][k] - 2 * v[i][j][k] + v[i][j - 1][k]);
+                        w[i][j][k] += VISCOSITY * DT * (w[i][j][k + 1] - 2 * w[i][j][k] + w[i][j][k - 1]);
                     }
+                }
+            }
         });
     }
 

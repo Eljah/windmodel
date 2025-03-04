@@ -8,7 +8,7 @@ public class SRTMSolver {
     public static void main(String[] args) {
         String input = JOptionPane.showInputDialog(null,
                 "Введите координаты (широта, долгота) и радиус в км (через запятую):",
-                "55.847638, 49.030111, 5");
+                "55.775824, 48.969630, 5");
 
         if (input == null || input.isEmpty()) {
             JOptionPane.showMessageDialog(null, "Вы ничего не ввели. Программа завершает работу.");
