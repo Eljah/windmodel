@@ -9,29 +9,36 @@ import org.jfree.chart.renderer.PaintScale;
 import org.jfree.chart.renderer.xy.XYBlockRenderer;
 import org.jfree.chart.title.PaintScaleLegend;
 import org.jfree.chart.ui.ApplicationFrame;
-import org.jfree.data.xy.DefaultXYZDataset;
-import org.jfree.data.xy.XYZDataset;
 import org.jfree.chart.ui.RectangleEdge;
 import org.jfree.chart.ui.RectangleInsets;
+import org.jfree.data.xy.DefaultXYZDataset;
+import org.jfree.data.xy.XYZDataset;
 
 import java.awt.*;
 
 public class HeatmapVisualizer extends ApplicationFrame {
+    private DefaultXYZDataset dataset;
+    private JFreeChart chart;
+    private int iteration = 0; // Текущая итерация
+
     public HeatmapVisualizer(String title, double[][][] u, double[][][] v, double[][][] w) {
         super(title);
+        this.dataset = new DefaultXYZDataset();
+        this.chart = createChart(dataset);
 
-        JFreeChart chart = createChart(createDataset(u, v, w));
+        updateDataset(u, v, w, 0); // Начальное заполнение
+
         ChartPanel panel = new ChartPanel(chart);
         panel.setMouseWheelEnabled(true);
         setContentPane(panel);
     }
 
-    private XYZDataset createDataset(double[][][] u, double[][][] v, double[][][] w) {
+    public void updateDataset(double[][][] u, double[][][] v, double[][][] w, int iteration) {
+        this.iteration = iteration; // Запоминаем текущую итерацию
         int NX = u.length;
         int NY = v[0].length;
         int middleZ = w[0][0].length / 2; // середина высоты куба
 
-        DefaultXYZDataset dataset = new DefaultXYZDataset();
         double[] xValues = new double[NX * NY];
         double[] yValues = new double[NX * NY];
         double[] zValues = new double[NX * NY]; // Скорость в узлах
@@ -41,9 +48,10 @@ public class HeatmapVisualizer extends ApplicationFrame {
 
         for (int i = 0; i < NX; i++) {
             for (int j = 0; j < NY; j++) {
-                double velocity = Math.sqrt(u[i][j][middleZ] * u[i][j][middleZ] +
-                        v[i][j][middleZ] * v[i][j][middleZ] +
-                        w[i][j][middleZ] * w[i][j][middleZ]);
+                double velocity = Math.sqrt(
+                        u[i][j][middleZ] * u[i][j][middleZ] +
+                                v[i][j][middleZ] * v[i][j][middleZ] +
+                                w[i][j][middleZ] * w[i][j][middleZ]);
 
                 xValues[index] = i;
                 yValues[index] = j;
@@ -54,12 +62,21 @@ public class HeatmapVisualizer extends ApplicationFrame {
         }
 
         dataset.addSeries("Velocity Magnitude", new double[][]{xValues, yValues, zValues});
-        return dataset;
+        updateTitle();
+        refreshChart();
+    }
+
+    private void updateTitle() {
+        chart.setTitle("2D Velocity Heatmap (Iteration: " + iteration + ")");
+    }
+
+    private void refreshChart() {
+        chart.fireChartChanged(); // Обновление графика
     }
 
     private JFreeChart createChart(XYZDataset dataset) {
         JFreeChart chart = ChartFactory.createScatterPlot(
-                "2D Velocity Heatmap (Middle of Cube)",
+                "2D Velocity Heatmap (Iteration: 0)", // Начальный заголовок
                 "X",
                 "Y",
                 dataset
@@ -122,9 +139,10 @@ public class HeatmapVisualizer extends ApplicationFrame {
         }
     }
 
-    public static void visualizeHeatmap(double[][][] u, double[][][] v, double[][][] w) {
+    public static HeatmapVisualizer createAndShow(double[][][] u, double[][][] v, double[][][] w) {
         HeatmapVisualizer heatmap = new HeatmapVisualizer("Velocity Heatmap", u, v, w);
         heatmap.pack();
         heatmap.setVisible(true);
+        return heatmap;
     }
 }

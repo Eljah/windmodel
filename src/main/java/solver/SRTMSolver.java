@@ -53,11 +53,11 @@ public class SRTMSolver {
             VTKExporter.exportVTK("output.vtk", solver.grid.getVelocityU(), solver.grid.getVelocityV(), solver.grid.getVelocityW(), solver.grid.getPressure(), 1024, 1024, 1024);
 
             // Визуализация тепловой карты скорости
-            HeatmapVisualizer.visualizeHeatmap(
-                    solver.grid.getVelocityU(),
-                    solver.grid.getVelocityV(),
-                    solver.grid.getVelocityW()
-            );
+//            HeatmapVisualizer.visualizeHeatmap(
+//                    solver.grid.getVelocityU(),
+//                    solver.grid.getVelocityV(),
+//                    solver.grid.getVelocityW()
+//            );
 
             // Визуализируем потоки ветра
             WindVisualizer.visualize(solver.grid.getVelocityU(), solver.grid.getVelocityV(), solver.grid.getVelocityW());

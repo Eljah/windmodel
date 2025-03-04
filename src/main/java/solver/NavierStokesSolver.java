@@ -13,8 +13,12 @@ public class NavierStokesSolver {
 
     //private static final int NX = 24, NY = 24, NZ = 24;
     private static final int NX = 128, NY = 128, NZ = 128;
-    private static final int MAX_ITER = 5000;
-    private static final double DT = 0.01, VISCOSITY = 0.001;
+    private static final int MAX_ITER = 60000;
+    //private static final double DT = 0.005, VISCOSITY = 0.0001;
+
+    private static final double DT = 0.005, VISCOSITY = 0.45;
+
+    //private static final double DT = 0.05, VISCOSITY = 0.01;
 
     public final Grid3D grid;
     private final BoundaryConditions boundaryConditions;
@@ -33,20 +37,25 @@ public class NavierStokesSolver {
     }
 
     public void solve() {
-        logger.info("Starting Navier-Stokes computation...");
+        HeatmapVisualizer heatmap = HeatmapVisualizer.createAndShow(
+                grid.getVelocityU(), grid.getVelocityV(), grid.getVelocityW());
+
         for (int iter = 0; iter < MAX_ITER; iter++) {
-            if (iter % 50 == 0) {
-                logger.info("Iteration: " + iter);
-                logVelocityStats();
-            }
             computeAdvection();
             computeDiffusion();
             solvePressure();
             boundaryConditions.applyBoundaryConditions();
+
+            // Обновляем heatmap каждые 1000 итераций, передавая число итераций
+            if (iter % 1000 == 0) {
+                heatmap.updateDataset(grid.getVelocityU(), grid.getVelocityV(), grid.getVelocityW(), iter);
+            }
         }
+        heatmap.updateDataset(grid.getVelocityU(), grid.getVelocityV(), grid.getVelocityW(), MAX_ITER);
         executor.shutdown();
-        logger.info("Computation finished.");
     }
+
+
     private void computeAdvection() {
         executor.submit(() -> {
             double[][][] u = grid.getVelocityU();
@@ -60,26 +69,26 @@ public class NavierStokesSolver {
             for (int i = 1; i < NX - 1; i++) {
                 for (int j = 1; j < NY - 1; j++) {
                     for (int k = 1; k < NZ - 1; k++) {
-                        double advectU = -DT * (u[i][j][k] * (u[i][j][k] - u[i - 1][j][k]) +
-                                v[i][j][k] * (u[i][j][k] - u[i][j - 1][k]) +
-                                w[i][j][k] * (u[i][j][k] - u[i][j][k - 1]));
+                        // Lax-Wendroff: аппроксимация второго порядка
+                        double dUdx = (u[i + 1][j][k] - u[i - 1][j][k]) / 2.0;
+                        double dVdy = (v[i][j + 1][k] - v[i][j - 1][k]) / 2.0;
+                        double dWdz = (w[i][j][k + 1] - w[i][j][k - 1]) / 2.0;
 
-                        double advectV = -DT * (u[i][j][k] * (v[i][j][k] - v[i - 1][j][k]) +
-                                v[i][j][k] * (v[i][j][k] - v[i][j - 1][k]) +
-                                w[i][j][k] * (v[i][j][k] - v[i][j][k - 1]));
+                        double d2Udx2 = (u[i + 1][j][k] - 2 * u[i][j][k] + u[i - 1][j][k]);
+                        double d2Vdy2 = (v[i][j + 1][k] - 2 * v[i][j][k] + v[i][j - 1][k]);
+                        double d2Wdz2 = (w[i][j][k + 1] - 2 * w[i][j][k] + w[i][j][k - 1]);
 
-                        double advectW = -DT * (u[i][j][k] * (w[i][j][k] - w[i - 1][j][k]) +
-                                v[i][j][k] * (w[i][j][k] - w[i][j - 1][k]) +
-                                w[i][j][k] * (w[i][j][k] - w[i][j][k - 1]));
-
-                        newU[i][j][k] = u[i][j][k] + advectU;
-                        newV[i][j][k] = v[i][j][k] + advectV;
-                        newW[i][j][k] = w[i][j][k] + advectW;
+                        newU[i][j][k] = u[i][j][k] - DT * (u[i][j][k] * dUdx + v[i][j][k] * dVdy + w[i][j][k] * dWdz)
+                                + VISCOSITY * d2Udx2;
+                        newV[i][j][k] = v[i][j][k] - DT * (u[i][j][k] * dUdx + v[i][j][k] * dVdy + w[i][j][k] * dWdz)
+                                + VISCOSITY * d2Vdy2;
+                        newW[i][j][k] = w[i][j][k] - DT * (u[i][j][k] * dUdx + v[i][j][k] * dVdy + w[i][j][k] * dWdz)
+                                + VISCOSITY * d2Wdz2;
                     }
                 }
             }
 
-            // Обновление значений в сетке вручную через setVelocity*
+            // Обновляем сетку
             for (int i = 1; i < NX - 1; i++) {
                 for (int j = 1; j < NY - 1; j++) {
                     for (int k = 1; k < NZ - 1; k++) {
@@ -184,12 +193,12 @@ public class NavierStokesSolver {
                     NX, NY, NZ);
             logger.info("VTK Export completed. Check output.vtk for visualization.");
 
-            // Визуализация тепловой карты скорости
-            HeatmapVisualizer.visualizeHeatmap(
-                    solver.grid.getVelocityU(),
-                    solver.grid.getVelocityV(),
-                    solver.grid.getVelocityW()
-            );
+//            // Визуализация тепловой карты скорости
+//            HeatmapVisualizer.visualizeHeatmap(
+//                    solver.grid.getVelocityU(),
+//                    solver.grid.getVelocityV(),
+//                    solver.grid.getVelocityW()
+//            );
         } catch (IOException e) {
             logger.log(Level.SEVERE, "Error reading terrain file: " + e.getMessage(), e);
         }

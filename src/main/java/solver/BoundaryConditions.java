@@ -97,27 +97,43 @@ public class BoundaryConditions {
 
         // Выходные условия: нулевой градиент скорости (Neumann)
         // Свободный выход ветра (нулевой градиент скорости)
-        // Получаем массивы скорости
         double[][][] u = grid.getVelocityU();
         double[][][] v = grid.getVelocityV();
         double[][][] w = grid.getVelocityW();
 
-// Свободный выход ветра (нулевой градиент скорости)
+//// Устанавливаем выходные скорости такими же, как входные
+//        for (int j = 0; j < grid.getNY(); j++) {
+//            for (int k = 0; k < grid.getNZ(); k++) {
+//                grid.setVelocityU(grid.getNX() - 1, j, k, u[0][j][k]); // Скорость выхода = скорости входа
+//                grid.setVelocityV(grid.getNX() - 1, j, k, v[0][j][k]);
+//                grid.setVelocityW(grid.getNX() - 1, j, k, w[0][j][k]);
+//            }
+//        }
+//
+//        for (int i = 0; i < grid.getNX(); i++) {
+//            for (int k = 0; k < grid.getNZ(); k++) {
+//                grid.setVelocityU(i, grid.getNY() - 1, k, u[i][0][k]); // Скорость выхода = скорости входа
+//                grid.setVelocityV(i, grid.getNY() - 1, k, v[i][0][k]);
+//                grid.setVelocityW(i, grid.getNY() - 1, k, w[i][0][k]);
+//            }
+//        }
+
+        double[][][] p = grid.getPressure();
+
+// На входе – задаем давление 1 Па
         for (int j = 0; j < grid.getNY(); j++) {
             for (int k = 0; k < grid.getNZ(); k++) {
-                grid.setVelocityU(grid.getNX() - 1, j, k, u[grid.getNX() - 2][j][k]);
-                grid.setVelocityV(grid.getNX() - 1, j, k, v[grid.getNX() - 2][j][k]);
-                grid.setVelocityW(grid.getNX() - 1, j, k, w[grid.getNX() - 2][j][k]);
+                grid.setPressure(0, j, k, 1);
             }
         }
 
-        for (int i = 0; i < grid.getNX(); i++) {
+// На выходе – давление 0 Па (естественный градиент)
+        for (int j = 0; j < grid.getNY(); j++) {
             for (int k = 0; k < grid.getNZ(); k++) {
-                grid.setVelocityU(i, grid.getNY() - 1, k, u[i][grid.getNY() - 2][k]);
-                grid.setVelocityV(i, grid.getNY() - 1, k, v[i][grid.getNY() - 2][k]);
-                grid.setVelocityW(i, grid.getNY() - 1, k, w[i][grid.getNY() - 2][k]);
+                grid.setPressure(grid.getNX() - 1, j, k, 0);
             }
         }
+
 
 
         // ==========================
