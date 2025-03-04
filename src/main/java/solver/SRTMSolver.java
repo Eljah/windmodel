@@ -5,6 +5,8 @@ import javax.swing.*;
 import java.io.IOException;
 
 public class SRTMSolver {
+    private static final int NX = 128, NY = 128, NZ = 128;
+
     public static void main(String[] args) {
         String input = JOptionPane.showInputDialog(null,
                 "Введите координаты (широта, долгота) и радиус в км (через запятую):",
@@ -46,11 +48,13 @@ public class SRTMSolver {
 
         try {
             double[][] terrain = SRTMLoader.fetchSRTMData(latitude, longitude, radiusKm);
+            TerrainVisualizer.visualizeTerrain(NX, NY, NZ, terrain);
             NavierStokesSolver solver = new NavierStokesSolver(windSpeed, windDirection, terrain);
+
             solver.solve();
 
             // Экспортируем результаты
-            VTKExporter.exportVTK("output.vtk", solver.grid.getVelocityU(), solver.grid.getVelocityV(), solver.grid.getVelocityW(), solver.grid.getPressure(), 1024, 1024, 1024);
+            //VTKExporter.exportVTK("output.vtk", solver.grid.getVelocityU(), solver.grid.getVelocityV(), solver.grid.getVelocityW(), solver.grid.getPressure(), 1024, 1024, 1024);
 
             // Визуализация тепловой карты скорости
 //            HeatmapVisualizer.visualizeHeatmap(
@@ -60,7 +64,8 @@ public class SRTMSolver {
 //            );
 
             // Визуализируем потоки ветра
-            WindVisualizer.visualize(solver.grid.getVelocityU(), solver.grid.getVelocityV(), solver.grid.getVelocityW());
+            //WindVisualizer.visualize(solver.grid.getVelocityU(), solver.grid.getVelocityV(), solver.grid.getVelocityW());
+            VectorFieldVisualizer.visualizeVectorField(solver.grid.getVelocityU(), solver.grid.getVelocityV(), solver.grid.getVelocityW());
 
         } catch (IOException e) {
             JOptionPane.showMessageDialog(null, "Ошибка при загрузке SRTM: " + e.getMessage());

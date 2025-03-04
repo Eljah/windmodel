@@ -14,30 +14,44 @@ import org.jfree.chart.ui.RectangleInsets;
 import org.jfree.data.xy.DefaultXYZDataset;
 import org.jfree.data.xy.XYZDataset;
 
+import javax.swing.*;
 import java.awt.*;
 
-public class HeatmapVisualizer extends ApplicationFrame {
-    private DefaultXYZDataset dataset;
-    private JFreeChart chart;
+public class HeatmapVisualizer extends JFrame {
+    private DefaultXYZDataset datasetMiddle, datasetBottom;
+    private JFreeChart chartMiddle, chartBottom;
     private int iteration = 0; // Текущая итерация
 
     public HeatmapVisualizer(String title, double[][][] u, double[][][] v, double[][][] w) {
         super(title);
-        this.dataset = new DefaultXYZDataset();
-        this.chart = createChart(dataset);
+        this.datasetMiddle = new DefaultXYZDataset();
+        this.datasetBottom = new DefaultXYZDataset();
+
+        this.chartMiddle = createChart(datasetMiddle, "Velocity Heatmap (Middle of Cube)");
+        this.chartBottom = createChart(datasetBottom, "Velocity Heatmap (Bottom Layer)");
 
         updateDataset(u, v, w, 0); // Начальное заполнение
 
-        ChartPanel panel = new ChartPanel(chart);
-        panel.setMouseWheelEnabled(true);
-        setContentPane(panel);
+        setLayout(new GridLayout(2, 1)); // Две тепловые карты (сверху и снизу)
+        add(new ChartPanel(chartMiddle));
+        add(new ChartPanel(chartBottom));
+
+        pack();
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setVisible(true);
     }
 
     public void updateDataset(double[][][] u, double[][][] v, double[][][] w, int iteration) {
         this.iteration = iteration; // Запоминаем текущую итерацию
+        updateSingleDataset(datasetMiddle, u, v, w, w[0][0].length / 2); // Середина куба
+        updateSingleDataset(datasetBottom, u, v, w, 1); // Первый ряд узлов
+        updateTitle();
+        refreshChart();
+    }
+
+    private void updateSingleDataset(DefaultXYZDataset dataset, double[][][] u, double[][][] v, double[][][] w, int zLayer) {
         int NX = u.length;
         int NY = v[0].length;
-        int middleZ = w[0][0].length / 2; // середина высоты куба
 
         double[] xValues = new double[NX * NY];
         double[] yValues = new double[NX * NY];
@@ -49,9 +63,9 @@ public class HeatmapVisualizer extends ApplicationFrame {
         for (int i = 0; i < NX; i++) {
             for (int j = 0; j < NY; j++) {
                 double velocity = Math.sqrt(
-                        u[i][j][middleZ] * u[i][j][middleZ] +
-                                v[i][j][middleZ] * v[i][j][middleZ] +
-                                w[i][j][middleZ] * w[i][j][middleZ]);
+                        u[i][j][zLayer] * u[i][j][zLayer] +
+                                v[i][j][zLayer] * v[i][j][zLayer] +
+                                w[i][j][zLayer] * w[i][j][zLayer]);
 
                 xValues[index] = i;
                 yValues[index] = j;
@@ -62,21 +76,21 @@ public class HeatmapVisualizer extends ApplicationFrame {
         }
 
         dataset.addSeries("Velocity Magnitude", new double[][]{xValues, yValues, zValues});
-        updateTitle();
-        refreshChart();
     }
 
     private void updateTitle() {
-        chart.setTitle("2D Velocity Heatmap (Iteration: " + iteration + ")");
+        chartMiddle.setTitle("Velocity Heatmap (Middle of Cube) - Iteration: " + iteration);
+        chartBottom.setTitle("Velocity Heatmap (Bottom Layer) - Iteration: " + iteration);
     }
 
     private void refreshChart() {
-        chart.fireChartChanged(); // Обновление графика
+        chartMiddle.fireChartChanged();
+        chartBottom.fireChartChanged();
     }
 
-    private JFreeChart createChart(XYZDataset dataset) {
+    private JFreeChart createChart(XYZDataset dataset, String title) {
         JFreeChart chart = ChartFactory.createScatterPlot(
-                "2D Velocity Heatmap (Iteration: 0)", // Начальный заголовок
+                title + " (Iteration: 0)",
                 "X",
                 "Y",
                 dataset

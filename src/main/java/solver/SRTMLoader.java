@@ -31,6 +31,7 @@ public class SRTMLoader {
 
         double[][] terrain = downloadSRTMData(latitude, longitude, radiusKm);
         saveSRTMToFile(filename, terrain);
+
         return terrain;
     }
 
@@ -47,6 +48,8 @@ public class SRTMLoader {
             i++;
         }
         reader.close();
+
+        applyFakeCylinder(terrain);
         return terrain;
     }
 
@@ -95,7 +98,6 @@ public class SRTMLoader {
         frame.dispose();
 
         // Вставляем фейковый цилиндр в центр
-        //applyFakeCylinder(terrain);
 
         return terrain;
     }

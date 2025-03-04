@@ -37,6 +37,7 @@ public class NavierStokesSolver {
     }
 
     public void solve() {
+
         HeatmapVisualizer heatmap = HeatmapVisualizer.createAndShow(
                 grid.getVelocityU(), grid.getVelocityV(), grid.getVelocityW());
 
@@ -182,6 +183,7 @@ public class NavierStokesSolver {
         try {
             double[][] terrain = loadTerrain(terrainFile);
             NavierStokesSolver solver = new NavierStokesSolver(windSpeed, windDirection, terrain);
+            TerrainVisualizer.visualizeTerrain(NX, NY, NZ, terrain);
             solver.solve();
 
             logger.info("Exporting results to VTK...");
