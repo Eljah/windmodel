@@ -22,13 +22,13 @@ public class HeatmapVisualizer extends JFrame {
     private JFreeChart chartMiddle, chartBottom;
     private int iteration = 0; // Текущая итерация
 
-    public HeatmapVisualizer(String title, double[][][] u, double[][][] v, double[][][] w) {
+    public HeatmapVisualizer(String title, double[][][] u, double[][][] v, double[][][] w, double inletVelocity) {
         super(title);
         this.datasetMiddle = new DefaultXYZDataset();
         this.datasetBottom = new DefaultXYZDataset();
 
-        this.chartMiddle = createChart(datasetMiddle, "Velocity Heatmap (Middle of Cube)");
-        this.chartBottom = createChart(datasetBottom, "Velocity Heatmap (Bottom Layer)");
+        this.chartMiddle = createChart(datasetMiddle, "Velocity Heatmap (Middle of Cube)", inletVelocity);
+        this.chartBottom = createChart(datasetBottom, "Velocity Heatmap (Bottom Layer)", inletVelocity);
 
         updateDataset(u, v, w, 0); // Начальное заполнение
 
@@ -88,7 +88,7 @@ public class HeatmapVisualizer extends JFrame {
         chartBottom.fireChartChanged();
     }
 
-    private JFreeChart createChart(XYZDataset dataset, String title) {
+    private JFreeChart createChart(XYZDataset dataset, String title, double inletVelocity) {
         JFreeChart chart = ChartFactory.createScatterPlot(
                 title + " (Iteration: 0)",
                 "X",
@@ -101,7 +101,7 @@ public class HeatmapVisualizer extends JFrame {
         plot.setRangePannable(true);
 
         XYBlockRenderer renderer = new XYBlockRenderer();
-        PaintScale paintScale = new GradientPaintScale(0, 1, Color.BLUE, Color.RED);
+        PaintScale paintScale = new GradientPaintScale(0, inletVelocity, Color.BLUE, Color.RED);
 
         renderer.setPaintScale(paintScale);
         plot.setRenderer(renderer);
@@ -153,8 +153,8 @@ public class HeatmapVisualizer extends JFrame {
         }
     }
 
-    public static HeatmapVisualizer createAndShow(double[][][] u, double[][][] v, double[][][] w) {
-        HeatmapVisualizer heatmap = new HeatmapVisualizer("Velocity Heatmap", u, v, w);
+    public static HeatmapVisualizer createAndShow(double[][][] u, double[][][] v, double[][][] w, double inletVelocity) {
+        HeatmapVisualizer heatmap = new HeatmapVisualizer("Velocity Heatmap", u, v, w, inletVelocity);
         heatmap.pack();
         heatmap.setVisible(true);
         return heatmap;

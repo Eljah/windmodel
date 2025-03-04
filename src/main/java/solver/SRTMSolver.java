@@ -51,7 +51,7 @@ public class SRTMSolver {
             TerrainVisualizer.visualizeTerrain(NX, NY, NZ, terrain);
             NavierStokesSolver solver = new NavierStokesSolver(windSpeed, windDirection, terrain);
 
-            solver.solve();
+            solver.solve(windSpeed);
 
             // Экспортируем результаты
             //VTKExporter.exportVTK("output.vtk", solver.grid.getVelocityU(), solver.grid.getVelocityV(), solver.grid.getVelocityW(), solver.grid.getPressure(), 1024, 1024, 1024);

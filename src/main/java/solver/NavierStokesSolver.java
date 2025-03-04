@@ -24,10 +24,13 @@ public class NavierStokesSolver {
     private final BoundaryConditions boundaryConditions;
     private final ExecutorService executor;
 
+    double[][] terrain;
+
     public NavierStokesSolver(double windSpeed, double windDirection, double[][] terrain) {
-        this.grid = new Grid3D(NX, NY, NZ);
+        this.grid = new Grid3D(NX, NY, NZ, terrain);
         this.boundaryConditions = new BoundaryConditions(grid, windSpeed, windDirection, terrain);
         this.executor = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors());
+        this.terrain = terrain;
 
         // Логирование переданных параметров
         Logger logger = Logger.getLogger(NavierStokesSolver.class.getName());
@@ -36,25 +39,79 @@ public class NavierStokesSolver {
         logger.info("Wind Speed: " + windSpeed + " m/s, Wind Direction: " + windDirection + " degrees");
     }
 
-    public void solve() {
+    public void solve(double windSpeed) {
+        Logger logger = Logger.getLogger(NavierStokesSolver.class.getName());
+
+
+        // Создаём heatmap для динамического отображения скоростей
+
+
+        int maxAdditionalIterations = 15000;
+        int additionalIterations = 0;
+        boolean targetReached = false;
+
+        int iter = 0;
+        double inletVelocity = windSpeed;
+        double targetVelocityThreshold = windSpeed / 2.0; // Половина входной скорости
 
         HeatmapVisualizer heatmap = HeatmapVisualizer.createAndShow(
-                grid.getVelocityU(), grid.getVelocityV(), grid.getVelocityW());
+                grid.getVelocityU(), grid.getVelocityV(), grid.getVelocityW(), windSpeed);
 
-        for (int iter = 0; iter < MAX_ITER; iter++) {
+        while (true) {
             computeAdvection();
             computeDiffusion();
             solvePressure();
             boundaryConditions.applyBoundaryConditions();
 
-            // Обновляем heatmap каждые 1000 итераций, передавая число итераций
+//            if (iter == 1000) {
+//                inletVelocity = Math.sqrt(
+//                        Math.pow(grid.getVelocityU()[0][0][NZ/2], 2) +
+//                                Math.pow(grid.getVelocityV()[0][0][NZ/2], 2) +
+//                                Math.pow(grid.getVelocityW()[0][0][NZ/2], 2)
+//                );
+//                //targetVelocityThreshold = inletVelocity / 2.0; // Половина входной скорости
+//                targetVelocityThreshold = inletVelocity / 20; // Половина входной скорости
+//                targetReached = false;
+//            }
+
+            // Обновляем heatmap каждые 1000 итераций
             if (iter % 1000 == 0) {
                 heatmap.updateDataset(grid.getVelocityU(), grid.getVelocityV(), grid.getVelocityW(), iter);
+                logger.info("Iteration: " + iter);
             }
+
+            // Проверяем скорость в противоположном углу (верхний правый угол на середине высоты)
+            double velocityAtTarget = Math.sqrt(
+                    Math.pow(grid.getVelocityU()[NX-1][NY-1][NZ/2], 2) +
+                            Math.pow(grid.getVelocityV()[NX-1][NY-1][NZ/2], 2) +
+                            Math.pow(grid.getVelocityW()[NX-1][NY-1][NZ/2], 2)
+            );
+
+            if (!targetReached && velocityAtTarget >= targetVelocityThreshold) {
+                targetReached = true;
+                logger.info("Wind reached half of the inlet speed at the farthest corner at iteration: " + iter);
+                additionalIterations = maxAdditionalIterations; // Начинаем доп. 15 000 итераций
+            }
+
+            logger.info("Velocity at target: " + velocityAtTarget + " threshold: "+targetVelocityThreshold +" inlet: "+inletVelocity);
+
+            // Если целевой угол достиг нужной скорости, отсчитываем доп. 15 000 итераций
+            if (targetReached) {
+                additionalIterations--;
+                if (additionalIterations == 0) break;
+            }
+
+            iter++;
         }
-        heatmap.updateDataset(grid.getVelocityU(), grid.getVelocityV(), grid.getVelocityW(), MAX_ITER);
+
         executor.shutdown();
+        logger.info("Computation finished after " + iter + " iterations.");
+
+        // Показываем 3D-векторное поле на нижнем и среднем слоях
+        //VectorFieldVisualizer.visualizeVectorField(grid.getVelocityU(), grid.getVelocityV(), grid.getVelocityW());
     }
+
+
 
 
     private void computeAdvection() {
@@ -113,15 +170,20 @@ public class NavierStokesSolver {
 
             for (int i = 1; i < NX - 1; i++) {
                 for (int j = 1; j < NY - 1; j++) {
+                    int terrainHeight = (int) Math.min(NZ - 1, terrain[i][j]);
+
                     for (int k = 1; k < NZ - 1; k++) {
-                        u[i][j][k] += VISCOSITY * DT * (u[i + 1][j][k] - 2 * u[i][j][k] + u[i - 1][j][k]);
-                        v[i][j][k] += VISCOSITY * DT * (v[i][j + 1][k] - 2 * v[i][j][k] + v[i][j - 1][k]);
-                        w[i][j][k] += VISCOSITY * DT * (w[i][j][k + 1] - 2 * w[i][j][k] + w[i][j][k - 1]);
+                        if (k <= terrainHeight) continue; // **Пропускаем узлы под terrain**
+
+                        u[i][j][k] += VISCOSITY * DT * (u[i+1][j][k] - 2*u[i][j][k] + u[i-1][j][k]);
+                        v[i][j][k] += VISCOSITY * DT * (v[i][j+1][k] - 2*v[i][j][k] + v[i][j-1][k]);
+                        w[i][j][k] += VISCOSITY * DT * (w[i][j][k+1] - 2*w[i][j][k] + w[i][j][k-1]);
                     }
                 }
             }
         });
     }
+
 
     private void solvePressure() {
         executor.submit(() -> {
@@ -184,7 +246,7 @@ public class NavierStokesSolver {
             double[][] terrain = loadTerrain(terrainFile);
             NavierStokesSolver solver = new NavierStokesSolver(windSpeed, windDirection, terrain);
             TerrainVisualizer.visualizeTerrain(NX, NY, NZ, terrain);
-            solver.solve();
+            solver.solve(windSpeed);
 
             logger.info("Exporting results to VTK...");
             VTKExporter.exportVTK("output.vtk",

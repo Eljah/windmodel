@@ -146,6 +146,20 @@ public class BoundaryConditions {
             }
         }
 
+        // **Фиксируем скорость до 0 на всех узлах terrain и ниже**
+        for (int i = 0; i < grid.getNX(); i++) {
+            for (int j = 0; j < grid.getNY(); j++) {
+                int terrainHeight = (int) Math.min(grid.getNZ() - 1, terrain[i][j]);
+
+                for (int k = 0; k <= terrainHeight; k++) {
+                    grid.setVelocityU(i, j, k, 0);
+                    grid.setVelocityV(i, j, k, 0);
+                    grid.setVelocityW(i, j, k, 0);
+                }
+            }
+        }
+
+
         logger.info("Boundary conditions applied.");
     }
 }

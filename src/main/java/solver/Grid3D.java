@@ -4,15 +4,38 @@ public class Grid3D {
     private final int NX, NY, NZ;
     private final double[][][] u, v, w, p;
 
-    public Grid3D(int NX, int NY, int NZ) {
-        this.NX = NX;
-        this.NY = NY;
-        this.NZ = NZ;
-        this.u = new double[NX][NY][NZ];
-        this.v = new double[NX][NY][NZ];
-        this.w = new double[NX][NY][NZ];
-        this.p = new double[NX][NY][NZ];
-    }
+        public Grid3D(int NX, int NY, int NZ, double[][] terrain) {
+            this.NX = NX;
+            this.NY = NY;
+            this.NZ = NZ;
+            this.u = new double[NX][NY][NZ];
+            this.v = new double[NX][NY][NZ];
+            this.w = new double[NX][NY][NZ];
+            this.p = new double[NX][NY][NZ];
+
+            // Начальная инициализация
+            for (int i = 0; i < NX; i++) {
+                for (int j = 0; j < NY; j++) {
+                    int terrainHeight = (int) Math.min(NZ - 1, terrain[i][j]);
+
+                    for (int k = 0; k < NZ; k++) {
+                        u[i][j][k] = 0;
+                        v[i][j][k] = 0;
+                        w[i][j][k] = 0;
+                        p[i][j][k] = 0;
+
+                        if (k <= terrainHeight) {
+                            u[i][j][k] = 0;
+                            v[i][j][k] = 0;
+                            w[i][j][k] = 0;
+                            p[i][j][k] = 0;
+                        }
+                    }
+                }
+            }
+        }
+
+
 
     // Методы для получения скоростей
     public double[][][] getVelocityU() {
