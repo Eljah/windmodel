@@ -18,21 +18,24 @@ import javax.swing.*;
 import java.awt.*;
 
 public class HeatmapVisualizer extends JFrame {
-    private DefaultXYZDataset datasetMiddle, datasetBottom;
-    private JFreeChart chartMiddle, chartBottom;
+    private DefaultXYZDataset datasetMiddle, datasetBottom, datasetTop;
+    private JFreeChart chartMiddle, chartBottom, chartTop;
     private int iteration = 0; // Текущая итерация
 
     public HeatmapVisualizer(String title, double[][][] u, double[][][] v, double[][][] w, double inletVelocity) {
         super(title);
+        this.datasetTop = new DefaultXYZDataset();
         this.datasetMiddle = new DefaultXYZDataset();
         this.datasetBottom = new DefaultXYZDataset();
 
+        this.chartTop = createChart(datasetTop, "Velocity Heatmap (Top of Cube)", inletVelocity);
         this.chartMiddle = createChart(datasetMiddle, "Velocity Heatmap (Middle of Cube)", inletVelocity);
         this.chartBottom = createChart(datasetBottom, "Velocity Heatmap (Bottom Layer)", inletVelocity);
 
         updateDataset(u, v, w, 0); // Начальное заполнение
 
         setLayout(new GridLayout(2, 1)); // Две тепловые карты (сверху и снизу)
+        add(new ChartPanel(chartTop));
         add(new ChartPanel(chartMiddle));
         add(new ChartPanel(chartBottom));
 
@@ -43,6 +46,7 @@ public class HeatmapVisualizer extends JFrame {
 
     public void updateDataset(double[][][] u, double[][][] v, double[][][] w, int iteration) {
         this.iteration = iteration; // Запоминаем текущую итерацию
+        updateSingleDataset(datasetTop, u, v, w, w[0][0].length - 2); // Середина куба
         updateSingleDataset(datasetMiddle, u, v, w, w[0][0].length / 2); // Середина куба
         updateSingleDataset(datasetBottom, u, v, w, 1); // Первый ряд узлов
         updateTitle();
@@ -79,11 +83,13 @@ public class HeatmapVisualizer extends JFrame {
     }
 
     private void updateTitle() {
+        chartTop.setTitle("Velocity Heatmap (Top of Cube) - Iteration: " + iteration);
         chartMiddle.setTitle("Velocity Heatmap (Middle of Cube) - Iteration: " + iteration);
         chartBottom.setTitle("Velocity Heatmap (Bottom Layer) - Iteration: " + iteration);
     }
 
     private void refreshChart() {
+        chartTop.fireChartChanged();
         chartMiddle.fireChartChanged();
         chartBottom.fireChartChanged();
     }
@@ -145,6 +151,9 @@ public class HeatmapVisualizer extends JFrame {
 
         @Override
         public Paint getPaint(double value) {
+            if (Double.isNaN(value) || value < lowerBound) return Color.ORANGE;  // Обработка NaN
+            if (value > upperBound) value = upperBound; // Ограничение
+
             double ratio = Math.min(1, Math.max(0, (value - lowerBound) / (upperBound - lowerBound)));
             int red = (int) (colorMin.getRed() + ratio * (colorMax.getRed() - colorMin.getRed()));
             int green = (int) (colorMin.getGreen() + ratio * (colorMax.getGreen() - colorMin.getGreen()));

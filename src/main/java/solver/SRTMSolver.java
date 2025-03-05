@@ -47,11 +47,12 @@ public class SRTMSolver {
         double windDirection = Double.parseDouble(windParts[1].trim());
 
         try {
-            double[][] terrain = SRTMLoader.fetchSRTMData(latitude, longitude, radiusKm);
-            TerrainVisualizer.visualizeTerrain(NX, NY, NZ, terrain);
+            double[][] terrain = SRTMLoader.fetchSRTMData(latitude, longitude, radiusKm, NX, NY, NZ);
+            //TerrainVisualizer2.visualizeTerrainSurface(NX, NY, NZ, terrain);
+
             NavierStokesSolver solver = new NavierStokesSolver(windSpeed, windDirection, terrain);
 
-            solver.solve(windSpeed);
+            solver.solve(windSpeed, windDirection);
 
             // Экспортируем результаты
             //VTKExporter.exportVTK("output.vtk", solver.grid.getVelocityU(), solver.grid.getVelocityV(), solver.grid.getVelocityW(), solver.grid.getPressure(), 1024, 1024, 1024);
@@ -64,8 +65,8 @@ public class SRTMSolver {
 //            );
 
             // Визуализируем потоки ветра
-            //WindVisualizer.visualize(solver.grid.getVelocityU(), solver.grid.getVelocityV(), solver.grid.getVelocityW());
             VectorFieldVisualizer.visualizeVectorField(solver.grid.getVelocityU(), solver.grid.getVelocityV(), solver.grid.getVelocityW());
+            WindVisualizer.visualize(solver.grid.getVelocityU(), solver.grid.getVelocityV(), solver.grid.getVelocityW());
 
         } catch (IOException e) {
             JOptionPane.showMessageDialog(null, "Ошибка при загрузке SRTM: " + e.getMessage());
