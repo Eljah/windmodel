@@ -36,3 +36,6 @@ build/
 
 ### Mac OS ###
 .DS_Store
+
+# Reproducible numerical outputs are tracked; transient smoke checks are not.
+results/uslon-smoke/
