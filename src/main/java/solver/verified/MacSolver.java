@@ -17,6 +17,9 @@ public final class MacSolver {
     public final int[] active;
     public final boolean compactMemory;
     private final boolean parallelGrid;
+    // Opt-in until a full-grid comparison has completed. This changes only
+    // traversal and buffer writes; arithmetic and pressure tolerances are shared.
+    private final boolean fastScans;
     private final PressurePreconditioner multigrid;
     private boolean exportOnly;
     // Six neighbour bits plus the x/y pressure-outlet flags. Indices follow the regular grid.
@@ -35,6 +38,7 @@ public final class MacSolver {
         this.config=config;this.terrain=terrain;
         nx=config.nx;ny=config.ny;nz=config.nz;nxy=nx*ny;n=nxy*nz;
         parallelGrid=n>=262144&&GridThreads.THREADS>1;
+        fastScans=Boolean.getBoolean("wind.fastScans");
         dx=config.lengthX/nx;dy=config.lengthY/ny;dz=(config.zMax-config.zMin)/nz;
         cx=1/(dx*dx);cy=1/(dy*dy);cz=1/(dz*dz);uIn=config.east();vIn=config.north();
         ground=new double[nxy];fluid=new boolean[n];int count=0;
@@ -131,27 +135,64 @@ public final class MacSolver {
         }});
     }
     public double stableDt(){
-        double[] max=new double[3];
-        for(Face f:new Face[]{u,v,w})for(double value:f.values){if(!Double.isFinite(value))throw new ArithmeticException("Non-finite velocity");max[f.component]=Math.max(max[f.component],Math.abs(value));}
+        double[] max;
+        if(fastScans)max=velocityMaxima(true);
+        else{
+            max=new double[3];
+            for(Face f:new Face[]{u,v,w})for(double value:f.values){if(!Double.isFinite(value))throw new ArithmeticException("Non-finite velocity");max[f.component]=Math.max(max[f.component],Math.abs(value));}
+        }
         return Math.min(config.dtMax,config.cfl/(max[0]/dx+max[1]/dy+max[2]/dz+2*config.viscosity*(cx+cy+cz)));
+    }
+    /** Max of nonnegative absolute values is independent of partition order.
+     * Every face is scanned, including blocked ones, as in the original path. */
+    private double[] velocityMaxima(boolean requireFinite){
+        int parts=parallelGrid?64:1;double[] partial=new double[3*parts];
+        GridThreads.ranges(parts,1,(first,last)->{for(int part=first;part<last;part++){
+            for(int component=0;component<3;component++){
+                double[] values=component==0?u.values:component==1?v.values:w.values;
+                int from=(int)((long)values.length*part/parts),to=(int)((long)values.length*(part+1)/parts);
+                double max=0;
+                for(int id=from;id<to;id++){
+                    double value=values[id];
+                    if(requireFinite&&!Double.isFinite(value))throw new ArithmeticException("Non-finite velocity");
+                    max=Math.max(max,Math.abs(value));
+                }
+                partial[component*parts+part]=max;
+            }
+        }});
+        double[] result=new double[3];
+        for(int component=0;component<3;component++)for(int part=0;part<parts;part++)
+            result[component]=Math.max(result[component],partial[component*parts+part]);
+        return result;
     }
     public void advance(double dt){
         if(exportOnly)throw new IllegalStateException("Solver working buffers were released for final export");
         if(!(dt>0)||!Double.isFinite(dt))throw new IllegalArgumentException("Invalid time step");
         applyBoundaries();
-        double maxU=0,maxV=0,maxW=0;for(double q:u.values)maxU=Math.max(maxU,Math.abs(q));for(double q:v.values)maxV=Math.max(maxV,Math.abs(q));for(double q:w.values)maxW=Math.max(maxW,Math.abs(q));
+        double maxU=0,maxV=0,maxW=0;
+        if(fastScans){double[] max=velocityMaxima(false);maxU=max[0];maxV=max[1];maxW=max[2];}
+        else{for(double q:u.values)maxU=Math.max(maxU,Math.abs(q));for(double q:v.values)maxV=Math.max(maxV,Math.abs(q));for(double q:w.values)maxW=Math.max(maxW,Math.abs(q));}
         lastCfl=dt*(maxU/dx+maxV/dy+maxW/dz+2*config.viscosity*(cx+cy+cz));
         if(lastCfl>0.80000001)throw new ArithmeticException("Unstable requested step, combined CFL="+lastCfl);
         transport(u,dt);transport(v,dt);transport(w,dt);
         u.swap();v.swap();w.swap();applyBoundaries();project(dt);
         double d=0,norm=0;
-        for(Face f:new Face[]{u,v,w})for(int id=0;id<f.values.length;id++)if(f.type[id]!=0){double q=f.values[id];if(!Double.isFinite(q))throw new ArithmeticException("Non-finite velocity after projection");if(!compactMemory){double delta=q-f.buffer[id];d+=delta*delta;norm+=q*q;}}
+        if(fastScans&&compactMemory){
+            for(Face f:new Face[]{u,v,w})GridThreads.ranges(f.values.length,262144,(first,last)->{
+                for(int id=first;id<last;id++)if(f.type[id]!=0&&!Double.isFinite(f.values[id]))
+                    throw new ArithmeticException("Non-finite velocity after projection");
+            });
+        }else{
+            // Preserve the sequential summation order of noncompact lastChange.
+            for(Face f:new Face[]{u,v,w})for(int id=0;id<f.values.length;id++)if(f.type[id]!=0){double q=f.values[id];if(!Double.isFinite(q))throw new ArithmeticException("Non-finite velocity after projection");if(!compactMemory){double delta=q-f.buffer[id];d+=delta*delta;norm+=q*q;}}
+        }
         lastChange=compactMemory?Double.NaN:Math.sqrt(d/Math.max(norm,1e-30));lastDt=dt;time+=dt;step++;
     }
     private void transport(Face f,double dt){
-        System.arraycopy(f.values,0,f.buffer,0,f.values.length);
+        if(!fastScans)System.arraycopy(f.values,0,f.buffer,0,f.values.length);
         levels(f.sz,(first,last)->{for(int k=first;k<last;k++)for(int j=0;j<f.sy;j++)for(int i=0;i<f.sx;i++){
-            int id=f.index(i,j,k);if(f.type[id]!=1)continue;
+            int id=f.index(i,j,k);
+            if(f.type[id]!=1){if(fastScans)f.buffer[id]=f.values[id];continue;}
             double q=f.values[id],ux,vy,wz,west,east,south,north,down,up;
             if(i>0&&i<f.sx-1&&j>0&&j<f.sy-1&&k>0&&k<f.sz-1){
                 int ui=u.index(i,j,k),vi=v.index(i,j,k),wi=w.index(i,j,k);
@@ -181,8 +222,18 @@ public final class MacSolver {
     }
     public double divergence(int i,int j,int k){return(u.values[u.index(i+1,j,k)]-u.values[u.index(i,j,k)])/dx+(v.values[v.index(i,j+1,k)]-v.values[v.index(i,j,k)])/dy+(w.values[w.index(i,j,k+1)]-w.values[w.index(i,j,k)])/dz;}
     public void project(double dt){
-        Arrays.fill(rhs,0);
-        for(int id:active){int k=id/nxy,j=(id%nxy)/nx,i=id%nx;rhs[id]=-divergence(i,j,k)/dt;}
+        if(fastScans){
+            // rhs is a separate, zero-initialized array, never a pressure or
+            // velocity scratch alias. Only fluid entries are ever assigned;
+            // therefore blocked entries remain +0.0 throughout this solver.
+            levels(nz,(first,last)->{for(int k=first;k<last;k++)for(int j=0;j<ny;j++){
+                int base=(k*ny+j)*nx;
+                for(int i=0;i<nx;i++){int id=base+i;if(fluid[id])rhs[id]=-divergence(i,j,k)/dt;}
+            }});
+        }else{
+            Arrays.fill(rhs,0);
+            for(int id:active){int k=id/nxy,j=(id%nxy)/nx,i=id%nx;rhs[id]=-divergence(i,j,k)/dt;}
+        }
         solvePressure(rhs,pressure);
         for(Face f:new Face[]{u,v,w})levels(f.sz,(first,last)->{for(int k=first;k<last;k++)for(int j=0;j<f.sy;j++)for(int i=0;i<f.sx;i++){
             int id=f.index(i,j,k);double gradient=0;

@@ -1,0 +1,186 @@
+{
+  "recorded_utc": "2026-11-23T20:28:52.909450+00:00",
+  "full_24_direction_atlas_complete": false,
+  "production_jar": "target/windmodel-local-production-20261123-v2.jar",
+  "production_jar_sha256": "fb09c1d5a0d2f0a3896ce9249156c2c6bfb2442ad91b1cc9c76b2951537753cd",
+  "checks": {
+    "fast-scans-project/verification.json": {
+      "observed_utc": "2026-11-23T20:14:46.724030+00:00",
+      "status": "passed",
+      "production_file_changed": "src/main/java/solver/verified/MacSolver.java",
+      "flag": "wind.fastScans",
+      "default_enabled": false,
+      "test_heap_mib": 512,
+      "worker_threads": 8,
+      "bitwise_combinations": 16,
+      "steps_per_combination": 4,
+      "initialization_also_compared": true,
+      "serial_grid": [
+        24,
+        22,
+        24
+      ],
+      "parallel_grid": [
+        72,
+        70,
+        64
+      ],
+      "directions_small": [
+        0,
+        75,
+        135,
+        270,
+        315
+      ],
+      "directions_parallel": [
+        0,
+        135,
+        270
+      ],
+      "compact_and_noncompact": true,
+      "fields_bitwise": [
+        "pressure",
+        "rhs",
+        "u.values",
+        "v.values",
+        "w.values",
+        "u.buffer",
+        "v.buffer",
+        "w.buffer",
+        "time",
+        "lastDt",
+        "lastCfl",
+        "lastChange",
+        "true_pressure_residual",
+        "pressure_iteration_count"
+      ],
+      "extra_checks": [
+        "dirty scratch overwritten",
+        "blocked RHS remains +0.0",
+        "stableDt rejects non-finite blocked velocity",
+        "8 ResourceChecks including compact alias and dirty MG output",
+        "7 SolverChecks with fastScans enabled"
+      ],
+      "full_grid_tested": false,
+      "timing_comparison_performed": false,
+      "source_sha256": "fba12473bc78c495b618cbba8001e2218a98a8bea92faeed8ba471b06a255a30",
+      "jar_sha256": "808f1c0c7c28398ec51a0e8a15b239d8d6f903310769ac8bbd0e3fbb3393a993"
+    },
+    "line-tiling-checks.log": "PASS tiled_apply grid=[12, 10, 8] rows=1,2,4,9,128 random/signed-zero/dirty-output\nPASS tiled_apply grid=[17, 15, 9] rows=1,2,4,9,128 random/signed-zero/dirty-output\nPASS tiled_apply grid=[35, 29, 18] rows=1,2,4,9,128 random/signed-zero/dirty-output\nPASS tiled_apply grid=[33, 25, 17] rows=1,2,4,9,128 random/signed-zero/dirty-output\nPASS tiled_solver grid=[17, 15, 9] rows=1,2,8 init+3steps complete fields and residuals bitwise\nPASS tiled_solver grid=[35, 29, 17] rows=1,2,8 init+3steps complete fields and residuals bitwise\nPASS tiled_solver grid=[72, 70, 64] rows=1,2,8 init+3steps complete fields and residuals bitwise\nALL LINE TILING CHECKS PASSED (bitwise preconditioner and complete solver fields)\n",
+    "line-tiling-benchmark.csv": "BENCHMARK pressure-only 264x264x72; same fine matrix/RHS; concurrent production may affect timings\ntile_rows,baseline_median_s,tiled_median_s,ratio_baseline_over_tiled,bitwise_equal\n1,0.124989354,0.112556495,1.110459,true\n2,0.124041383,0.142253867,0.871972,true\n4,0.149962234,0.149223058,1.004953,true\n8,0.119331847,0.112841551,1.057517,true\n16,0.054652744,0.054177455,1.008773,true\n",
+    "line-tiling-benchmark-resources.json": {
+      "exit_code": 0,
+      "wall_seconds": 12.100454389000333,
+      "max_rss_kib": 650084,
+      "user_cpu_seconds": 30.756814,
+      "system_cpu_seconds": 1.695888,
+      "jvm_max_heap_mib": 768,
+      "worker_threads": 8,
+      "production_batch_running_concurrently": true
+    },
+    "regular-plane-checks.log": "PASS regular_planes_transfer grid=[17, 15, 9] firstFactor=2 P/P^T/V-cycle bitwise\nPASS regular_planes_transfer grid=[17, 15, 9] firstFactor=4 P/P^T/V-cycle bitwise\nPASS regular_planes_transfer grid=[35, 29, 18] firstFactor=2 P/P^T/V-cycle bitwise\nPASS regular_planes_transfer grid=[35, 29, 18] firstFactor=4 P/P^T/V-cycle bitwise\nPASS regular_planes_transfer grid=[33, 25, 17] firstFactor=2 P/P^T/V-cycle bitwise\nPASS regular_planes_transfer grid=[33, 25, 17] firstFactor=4 P/P^T/V-cycle bitwise\nPASS regular_planes_solver grid=[17, 15, 9] tileRows=0 init+3steps fields/CG bitwise\nPASS regular_planes_solver grid=[17, 15, 9] tileRows=1 init+3steps fields/CG bitwise\nPASS regular_planes_solver grid=[35, 29, 17] tileRows=0 init+3steps fields/CG bitwise\nPASS regular_planes_solver grid=[35, 29, 17] tileRows=1 init+3steps fields/CG bitwise\nPASS regular_planes_solver grid=[72, 70, 64] tileRows=0 init+3steps fields/CG bitwise\nPASS regular_planes_solver grid=[72, 70, 64] tileRows=1 init+3steps fields/CG bitwise\nALL REGULAR PLANE CHECKS PASSED (P, P^T, V-cycle and complete solver fields bitwise)\n",
+    "checkpoint-step-probe-project/verification.json": {
+      "status": "passed",
+      "baseline_and_fast_fields_sha256": "88876706630dd440fbdf8b0034518bc308211c739862b9764b1d1f06aef3b98e",
+      "checkpoint_input_sha256": "dcf1fd7c52702e1d93c82e4838f93b334cdeed11bf470624b5efa1f8aa899de2",
+      "start_step": 1,
+      "end_step": 4,
+      "start_time_s": 0.45748808754757647,
+      "end_time_s": 2.18051500852396,
+      "matching_per_step_fields": true,
+      "failed_probe_status": "failed",
+      "hash_buffer_bytes": 1048576,
+      "all_inputs_unchanged": true,
+      "existing_output_preserved": true,
+      "independent_checkpoint_payload_sha256_verified": true,
+      "zero_step_keeps_loaded_state": true,
+      "default_5_steps_honors_end_time": true,
+      "capped_end_time_s": 0.5,
+      "capped_executed_steps": 1
+    },
+    "control-project/control-checks.json": {
+      "status": "passed",
+      "checks": [
+        "pause_exit75_after_complete_step",
+        "checkpoint_written_before_pause",
+        "resume_bitwise_fields",
+        "numerical_manifest_anchor",
+        "child_manifest_anchor",
+        "completed_progress",
+        "busy_case_lock_exit76_without_rewrites"
+      ],
+      "runs": [
+        {
+          "case": "continuous",
+          "exit_code": 0
+        },
+        {
+          "case": "paused",
+          "exit_code": 75
+        },
+        {
+          "case": "paused",
+          "exit_code": 0
+        }
+      ]
+    },
+    "control-project/export-recovery-checks.json": {
+      "status": "passed",
+      "first_export": {
+        "exit_code": 1,
+        "checkpoint_preserved": true,
+        "completed_absent": true
+      },
+      "recovery": {
+        "exit_code": 0,
+        "time_s": 0.4,
+        "steps": 2,
+        "advanced_extra_steps": false,
+        "hashes_verified": true
+      },
+      "stale_completed_tmp_excluded": true
+    },
+    "end-to-end-batch-check.json": {
+      "status": "passed",
+      "purpose": "end-to-end integration only; not the requested fine-grid atlas",
+      "grid": [
+        33,
+        33,
+        72
+      ],
+      "summary": {
+        "case": "uslon-expanded-mast15-g33-from-135",
+        "time_s": 0.4,
+        "steps": 1,
+        "grid": [
+          33,
+          33,
+          72
+        ],
+        "wind_from_deg": 135.0,
+        "wind_speed_mps": 10.0,
+        "slice_agl_m": 15.0,
+        "slice_speed_min_mps": 1.249090189,
+        "slice_speed_p05_mps": 5.156130562,
+        "slice_speed_mean_mps": 9.082951437,
+        "slice_speed_p50_mps": 9.702010587,
+        "slice_speed_p95_mps": 10.574140317,
+        "slice_speed_max_mps": 11.43439593,
+        "slice_w_min_mps": -0.39473194,
+        "slice_w_max_mps": 0.360381892,
+        "divergence_rms_s1": 1.873528151033e-12,
+        "divergence_max_s1": 2.498062390624e-11,
+        "relative_net_flux": 4.803150346223e-11,
+        "pressure_relative_residual": 3.608613872029e-08,
+        "last_step_relative_change": null,
+        "wall_time_s": 0.917,
+        "forecast": false,
+        "stationarity_certified": false
+      },
+      "completed_marker": "case=uslon-expanded-mast15-g33-from-135\ntime_s=0.4\nnumerical_manifest_sha256=208734c27109ffb06cda57eef9f7553450c7d4a97dbb6e518c7d7c2888c58286\nchild_manifest_sha256=3648208027d9b25a42b6b8b4e5bce8902a71e14bf3413ed8a7cc1a867f4c7c84\n",
+      "numerical_manifest": "e1ce4f22a02a1c450c14dc92e31b23e8912491db6f365bc5b5a077eff752a76d  case.properties\n91a1d9b5dae0e1f1e82e86569550fa759993eb39f654e1e5fa60f3a5d456af8b  metadata.properties\ncb0e1e4ab109433db208583aa123ec8a91d857d41668af30dda21285bb438e93  diagnostics.csv\n42cbad3688bf36f94351b9dbf0c9299ef46d389762c71b55cd0455521d20d6f0  summary.json\n3ae4239073d9a84003dbd1458573677d230264fb08bdde80d9f37719d8f95b8f  terrain.csv\n9da26c9d2d1d190e639eb62bc0301798b1bc648e310312afc34b845e0fc5effa  slice.csv\nafef83035e5f924bc68dc3587972273218affa4093492525d1766b7ebfb2361a  section.csv\n1f9b6188307f1d31cf035f9b835ca4cf24326932e92a485f3a606bea5174261d  mast-water.csv\nb8473de2f272436631df89ac2f5edf75d95294c6ec1874b6a3367102248b9747  mast-summary.json\n45c7c24507b9c29a60e14a832cd8706976fc28136767feec1264a7f9b321f283  expanded-batch.properties\n",
+      "completed_at_utc": "2026-11-23T20:27:44.277054+00:00"
+    },
+    "expanded-batch-recovery-checks.log": "PASS OS_locks_prevent_duplicate_batch_and_orphan_child_overlap\nPASS partial_export_requires_enabled_valid_physical_checkpoint\nPASS prestart_receipt_and_previous_attempt_history_survive_restart\nPASS corrupt_or_missing_restart_refused_without_modifying_partial_export\nPASS parent_crash_after_child_completion: anchored numerical files + late stdout finalized once\nPASS completed_code_fingerprint_remains_strict\nPASS committed_log_corruption_is_not_rehashed\nPASS damaged_final_manifest_cannot_fall_back_to_child_recovery\nPASS corrupt_child_field_is_not_adopted\nPASS numerical_manifest_anchor_enforced\nPASS child_manifest_anchor_enforced\nPASS completed_time_must_equal_requested_time\nPASS missing_completed_output_is_not_adopted\nALL EXPANDED BATCH CHECKS PASSED (13 recovery/integrity/ownership checks; no CFD steps)\n"
+  }
+}

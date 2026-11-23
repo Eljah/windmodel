@@ -20,6 +20,10 @@ import java.util.Arrays;
  * Existing fluid/connectivity/Thomas-factor arrays are borrowed read-only.
  * Construction and apply are not reentrant; independent cases need independent
  * instances. Default first aggregates 4 x 4 x 2; later aggregates 2 x 2 x 2.
+ * -Dwind.mg.lineTileRows=0 keeps the original sweep. A positive row count
+ * finishes each independent same-color vertical tile before the next tile.
+ * -Dwind.mg.regularPlanes=true skips transfer mask checks only on verified
+ * fully active z planes; it stores O(nz) flags and is disabled by default.
  */
 public final class LinearPressureMultigrid implements PressurePreconditioner {
     private final int nx,ny,nz,nxy,n,firstX,firstY,firstZ;
@@ -27,6 +31,8 @@ public final class LinearPressureMultigrid implements PressurePreconditioner {
     private final byte[] connectivity;
     private final double[] lineInverse;
     private final double cx,cy,cz;
+    private final int lineTileRows;
+    private final boolean regularPlanes=Boolean.getBoolean("wind.mg.regularPlanes");
     private final double[] diagonalLookup=new double[256];
     private final Level first;
     private final Transfer firstTransfer;
@@ -49,6 +55,8 @@ public final class LinearPressureMultigrid implements PressurePreconditioner {
             throw new IllegalArgumentException("Invalid pressure matrix arrays or coefficients");
         this.fluid=fluid;this.connectivity=connectivity;this.lineInverse=lineInverse;
         this.cx=cx;this.cy=cy;this.cz=cz;
+        lineTileRows=Integer.getInteger("wind.mg.lineTileRows",0);
+        if(lineTileRows<0)throw new IllegalArgumentException("wind.mg.lineTileRows must be nonnegative");
         int top=(nz-1)*nxy;
         outletWest=(connectivity[top]&64)!=0;outletEast=(connectivity[top+nx-1]&64)!=0;
         outletSouth=(connectivity[top]&128)!=0;outletNorth=(connectivity[top+(ny-1)*nx]&128)!=0;
@@ -84,6 +92,8 @@ public final class LinearPressureMultigrid implements PressurePreconditioner {
             bytes=Math.addExact(bytes,Math.addExact(Math.multiplyExact(72L,count),512));
             int partitions=Math.min(GridThreads.THREADS,ny);
             bytes+=24L*(sourceNx+sourceNy+sourceNz)+16L*partitions*nx*nz+1024+64L*partitions;
+            if(Boolean.getBoolean("wind.mg.regularPlanes"))
+                bytes+=((64L+sourceNz+7)&~7L)+((64L+nz+7)&~7L);
             if(count<=128)return Math.addExact(bytes,8L*count*count+16L*count+256);
             sourceNx=nx;sourceNy=ny;sourceNz=nz;
             nx=ceil(nx,2);ny=ceil(ny,2);nz=ceil(nz,2);
@@ -94,12 +104,18 @@ public final class LinearPressureMultigrid implements PressurePreconditioner {
     public void apply(double[] input,double[] output) {
         if(input==output||input.length<n||output.length<n)
             throw new IllegalArgumentException("Distinct full fine residual and correction arrays required");
-        GridThreads.ranges(n,32768,(from,to)->Arrays.fill(output,from,to,0));
-        smoothFine(input,output,0);smoothFine(input,output,1);
-        firstTransfer.restrict((id,i,j,k)->fluid[id]?input[id]-fineValue(output,id):0);
+        // The opt-in tiled path initializes each column in its first solve.
+        // The first red solve has zero horizontal neighbours; the following
+        // black solve reads only newly completed red columns. Solid entries
+        // are explicitly reset so the complete output still matches fill(0).
+        boolean initialize=lineTileRows>0;
+        if(!initialize)GridThreads.ranges(n,32768,(from,to)->Arrays.fill(output,from,to,0));
+        smoothFine(input,output,0,initialize);smoothFine(input,output,1,initialize);
+        // Transfer only invokes its source on active cells, including regular planes.
+        firstTransfer.restrict((id,i,j,k)->input[id]-fineValue(output,id));
         cycle(first);
         firstTransfer.prolong(output);
-        smoothFine(input,output,1);smoothFine(input,output,0);
+        smoothFine(input,output,1,false);smoothFine(input,output,0,false);
     }
 
     /** Identical seven-point fine operator, provided for validation and timing. */
@@ -118,26 +134,34 @@ public final class LinearPressureMultigrid implements PressurePreconditioner {
         return v;
     }
 
-    private void smoothFine(double[] b,double[] x,int color) {
+    private void smoothFine(double[] b,double[] x,int color,boolean initialize) {
         // Each task owns complete vertical columns. Same-color columns share
         // no horizontal matrix edges; the barrier between colors is essential.
         GridThreads.ranges(ny,8,(from,to)->{
-            for(int k=0;k<nz;k++)for(int j=from;j<to;j++){
+            int rows=lineTileRows==0?to-from:lineTileRows;
+            for(int tile=from;tile<to;){int last=tile+Math.min(rows,to-tile);
+            for(int k=0;k<nz;k++)for(int j=tile;j<last;j++){
                 int i0=(color-(j&1)+2)&1,base=(k*ny+j)*nx;
-                for(int i=i0;i<nx;i+=2){int id=base+i;if(!fluid[id])continue;
+                for(int i=i0;i<nx;i+=2){int id=base+i;if(!fluid[id]){if(initialize)x[id]=0;continue;}
                     int mask=connectivity[id]&255;double v=b[id];
-                    if((mask&1)!=0)v+=cx*x[id-1];if((mask&2)!=0)v+=cx*x[id+1];
-                    if((mask&4)!=0)v+=cy*x[id-nx];if((mask&8)!=0)v+=cy*x[id+nx];
+                    if(initialize&&color==0){
+                        // All omitted terms are +0. Keep their signed-zero effect.
+                        if((mask&15)!=0)v+=0.0;
+                    }else{
+                        if((mask&1)!=0)v+=cx*x[id-1];if((mask&2)!=0)v+=cx*x[id+1];
+                        if((mask&4)!=0)v+=cy*x[id-nx];if((mask&8)!=0)v+=cy*x[id+nx];
+                    }
                     if((mask&16)!=0)v+=cz*x[id-nxy];
                     x[id]=v*lineInverse[id];
                 }
             }
-            for(int k=nz-1;k>=0;k--)for(int j=from;j<to;j++){
+            for(int k=nz-1;k>=0;k--)for(int j=tile;j<last;j++){
                 int i0=(color-(j&1)+2)&1,base=(k*ny+j)*nx;
                 for(int i=i0;i<nx;i+=2){int id=base+i;
                     if((connectivity[id]&32)!=0)x[id]+=cz*lineInverse[id]*x[id+nxy];
                 }
             }
+            tile=last;}
         });
     }
 
@@ -193,14 +217,15 @@ public final class LinearPressureMultigrid implements PressurePreconditioner {
     }
 
     private void cycle(Level l) {
-        Arrays.fill(l.x,0);
+        boolean initialize=lineTileRows>0;
+        if(!initialize||l.direct!=null)Arrays.fill(l.x,0);
         if(l.direct!=null){l.direct.solve(l.b,l.x);return;}
-        smooth(l,0);smooth(l,1);
+        smooth(l,0,initialize);smooth(l,1,initialize);
         Level c=l.coarse;
-        l.transfer.restrict((id,i,j,k)->l.diagonal[id]>0?l.b[id]-value(l,l.x,i,j,k,id):0);
+        l.transfer.restrict((id,i,j,k)->l.b[id]-value(l,l.x,i,j,k,id));
         cycle(c);
         l.transfer.prolong(l.x);
-        smooth(l,1);smooth(l,0);
+        smooth(l,1,false);smooth(l,0,false);
     }
 
     private static double value(Level l,double[] x,int i,int j,int k,int id) {
@@ -211,20 +236,27 @@ public final class LinearPressureMultigrid implements PressurePreconditioner {
         return v;
     }
 
-    private static void smooth(Level l,int color) {
+    private void smooth(Level l,int color,boolean initialize) {
         GridThreads.ranges(l.ny,8,(from,to)->{
-            for(int k=0;k<l.nz;k++)for(int j=from;j<to;j++){
+            int rows=lineTileRows==0?to-from:lineTileRows;
+            for(int tile=from;tile<to;){int last=tile+Math.min(rows,to-tile);
+            for(int k=0;k<l.nz;k++)for(int j=tile;j<last;j++){
                 int i0=(color-(j&1)+2)&1,base=(k*l.ny+j)*l.nx;
-                for(int i=i0;i<l.nx;i+=2){int id=base+i;if(l.diagonal[id]==0)continue;double v=l.b[id];
-                    if(i>0)v+=l.ex[id-1]*l.x[id-1];if(i+1<l.nx)v+=l.ex[id]*l.x[id+1];
-                    if(j>0)v+=l.ey[id-l.nx]*l.x[id-l.nx];if(j+1<l.ny)v+=l.ey[id]*l.x[id+l.nx];
+                for(int i=i0;i<l.nx;i+=2){int id=base+i;if(l.diagonal[id]==0){if(initialize)l.x[id]=0;continue;}double v=l.b[id];
+                    if(initialize&&color==0){
+                        if(i>0||i+1<l.nx||j>0||j+1<l.ny)v+=0.0;
+                    }else{
+                        if(i>0)v+=l.ex[id-1]*l.x[id-1];if(i+1<l.nx)v+=l.ex[id]*l.x[id+1];
+                        if(j>0)v+=l.ey[id-l.nx]*l.x[id-l.nx];if(j+1<l.ny)v+=l.ey[id]*l.x[id+l.nx];
+                    }
                     if(k>0)v+=l.ez[id-l.nxy]*l.x[id-l.nxy];l.x[id]=v*l.inverse[id];
                 }
             }
-            for(int k=l.nz-2;k>=0;k--)for(int j=from;j<to;j++){
+            for(int k=l.nz-2;k>=0;k--)for(int j=tile;j<last;j++){
                 int i0=(color-(j&1)+2)&1,base=(k*l.ny+j)*l.nx;
                 for(int i=i0;i<l.nx;i+=2){int id=base+i;l.x[id]+=l.ez[id]*l.inverse[id]*l.x[id+l.nxy];}
             }
+            tile=last;}
         });
     }
 
@@ -262,6 +294,7 @@ public final class LinearPressureMultigrid implements PressurePreconditioner {
         final boolean[] sourceFluid;
         final double[] sourceDiagonal;
         final double[][] lowerHalo,upperHalo;
+        final boolean[] sourcePlanes,targetPlanes;
         Transfer(int sx,int sy,int sz,int fx,int fy,int fz,Level target,
                 boolean[] sourceFluid,double[] sourceDiagonal){
             this.sx=sx;this.sy=sy;this.sz=sz;this.sxy=sx*sy;this.fy=fy;this.target=target;
@@ -271,6 +304,19 @@ public final class LinearPressureMultigrid implements PressurePreconditioner {
             parts=Math.min(GridThreads.THREADS,target.ny);
             lowerHalo=new double[parts][target.nx*target.nz];upperHalo=new double[parts][target.nx*target.nz];
             ownedBytes+=16L*parts*target.nx*target.nz+48L*parts+128;
+            if(regularPlanes){
+                sourcePlanes=new boolean[sz];targetPlanes=new boolean[target.nz];
+                for(int k=0;k<sz;k++){
+                    boolean full=true;for(int id=k*sxy,end=(k+1)*sxy;id<end;id++)if(!active(id)){full=false;break;}
+                    sourcePlanes[k]=full;
+                }
+                for(int k=0;k<target.nz;k++){
+                    boolean full=true;for(int id=k*target.nxy,end=(k+1)*target.nxy;id<end;id++)
+                        if(!(target.diagonal[id]>0)){full=false;break;}
+                    targetPlanes[k]=full;
+                }
+                ownedBytes+=sz+target.nz+48L;
+            }else{sourcePlanes=null;targetPlanes=null;}
         }
         private boolean active(int id){return sourceFluid!=null?sourceFluid[id]:sourceDiagonal[id]>0;}
         void restrict(ResidualSource residual){
@@ -281,6 +327,8 @@ public final class LinearPressureMultigrid implements PressurePreconditioner {
                     double[] lower=lowerHalo[part],upper=upperHalo[part];Arrays.fill(lower,0);Arrays.fill(upper,0);
                     for(int k=0;k<sz;k++)for(int j=firstRow*fy;j<Math.min(sy,lastRow*fy);j++){
                         int z0=az.lo[k],z1=az.hi[k],y0=ay.lo[j],y1=ay.hi[j],base=(k*sy+j)*sx;
+                        boolean sourceFull=regularPlanes&&sourcePlanes[k];
+                        boolean targetFull=regularPlanes&&targetPlanes[z0]&&targetPlanes[z1];
                         int r00=(z0*target.ny+y0)*target.nx,r01=(z0*target.ny+y1)*target.nx;
                         int r10=(z1*target.ny+y0)*target.nx,r11=(z1*target.ny+y1)*target.nx;
                         double yz00=ay.lowWeight[j]*az.lowWeight[k],yz01=ay.highWeight[j]*az.lowWeight[k];
@@ -291,12 +339,12 @@ public final class LinearPressureMultigrid implements PressurePreconditioner {
                         int d00=destination0==target.b?r00:z0*target.nx,d10=destination0==target.b?r10:z1*target.nx;
                         int d01=destination1==target.b?r01:z0*target.nx,d11=destination1==target.b?r11:z1*target.nx;
                         for(int i=0;i<sx;i++){
-                            int id=base+i;if(!active(id))continue;double value=residual.at(id,i,j,k);if(value==0)continue;
+                            int id=base+i;if(!sourceFull&&!active(id))continue;double value=residual.at(id,i,j,k);if(value==0)continue;
                             int x0=ax.lo[i],x1=ax.hi[i];double wx0=ax.lowWeight[i],wx1=ax.highWeight[i];
                             double w000=wx0*yz00,w100=wx1*yz00,w010=wx0*yz01,w110=wx1*yz01;
                             double w001=wx0*yz10,w101=wx1*yz10,w011=wx0*yz11,w111=wx1*yz11;
                             double scale=value;
-                            if(!(target.diagonal[r00+x0]>0&&target.diagonal[r00+x1]>0&&target.diagonal[r01+x0]>0&&target.diagonal[r01+x1]>0
+                            if(!targetFull&&!(target.diagonal[r00+x0]>0&&target.diagonal[r00+x1]>0&&target.diagonal[r01+x0]>0&&target.diagonal[r01+x1]>0
                                     &&target.diagonal[r10+x0]>0&&target.diagonal[r10+x1]>0&&target.diagonal[r11+x0]>0&&target.diagonal[r11+x1]>0)){
                                 if(target.diagonal[r00+x0]==0)w000=0;if(target.diagonal[r00+x1]==0)w100=0;
                                 if(target.diagonal[r01+x0]==0)w010=0;if(target.diagonal[r01+x1]==0)w110=0;
@@ -326,18 +374,20 @@ public final class LinearPressureMultigrid implements PressurePreconditioner {
             GridThreads.ranges(sy,8,(from,to)->{
                 for(int k=0;k<sz;k++)for(int j=from;j<to;j++){
                     int z0=az.lo[k],z1=az.hi[k],y0=ay.lo[j],y1=ay.hi[j],base=(k*sy+j)*sx;
+                    boolean sourceFull=regularPlanes&&sourcePlanes[k];
+                    boolean targetFull=regularPlanes&&targetPlanes[z0]&&targetPlanes[z1];
                     int r00=(z0*target.ny+y0)*target.nx,r01=(z0*target.ny+y1)*target.nx;
                     int r10=(z1*target.ny+y0)*target.nx,r11=(z1*target.ny+y1)*target.nx;
                     double yz00=ay.lowWeight[j]*az.lowWeight[k],yz01=ay.highWeight[j]*az.lowWeight[k];
                     double yz10=ay.lowWeight[j]*az.highWeight[k],yz11=ay.highWeight[j]*az.highWeight[k];
                     double yzTotal=(ay.lowWeight[j]+ay.highWeight[j])*(az.lowWeight[k]+az.highWeight[k]);
                     for(int i=0;i<sx;i++){
-                        int id=base+i;if(!active(id))continue;
+                        int id=base+i;if(!sourceFull&&!active(id))continue;
                         int x0=ax.lo[i],x1=ax.hi[i];double wx0=ax.lowWeight[i],wx1=ax.highWeight[i];
                         double w000=wx0*yz00,w100=wx1*yz00,w010=wx0*yz01,w110=wx1*yz01;
                         double w001=wx0*yz10,w101=wx1*yz10,w011=wx0*yz11,w111=wx1*yz11;
                         double scale=1;
-                        if(!(target.diagonal[r00+x0]>0&&target.diagonal[r00+x1]>0&&target.diagonal[r01+x0]>0&&target.diagonal[r01+x1]>0
+                        if(!targetFull&&!(target.diagonal[r00+x0]>0&&target.diagonal[r00+x1]>0&&target.diagonal[r01+x0]>0&&target.diagonal[r01+x1]>0
                                 &&target.diagonal[r10+x0]>0&&target.diagonal[r10+x1]>0&&target.diagonal[r11+x0]>0&&target.diagonal[r11+x1]>0)){
                             if(target.diagonal[r00+x0]==0)w000=0;if(target.diagonal[r00+x1]==0)w100=0;
                             if(target.diagonal[r01+x0]==0)w010=0;if(target.diagonal[r01+x1]==0)w110=0;

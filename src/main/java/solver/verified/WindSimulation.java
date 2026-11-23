@@ -8,6 +8,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.Locale;
@@ -23,7 +28,16 @@ public final class WindSimulation {
         SimulationConfig c=SimulationConfig.load(configPath);
         if(args.length>1)throw new IllegalArgumentException("Expected one .properties case file");
         Path out=Paths.get(c.output);Files.createDirectories(out);
+        try(FileChannel channel=FileChannel.open(out.resolve(".case.lock"),StandardOpenOption.CREATE,StandardOpenOption.WRITE)){
+            FileLock acquired;
+            try{acquired=channel.tryLock();}catch(OverlappingFileLockException busy){acquired=null;}
+            if(acquired==null){System.out.println("Already running: case lock is held for "+out.toAbsolutePath());System.exit(76);return;}
+            try(FileLock held=acquired){run(configPath,c,out);}
+        }
+    }
+    private static void run(Path configPath,SimulationConfig c,Path out)throws Exception{
         Path checkpoint=out.resolve("state.checkpoint");
+        Path checkpointRequest=out.resolve("checkpoint.request"),pauseRequest=out.resolve("pause.request");
         int checkpointEvery=Integer.getInteger("wind.checkpoint.every",0),checkpointFirst=Integer.getInteger("wind.checkpoint.first",3);
         if(checkpointEvery<0||checkpointFirst<0)throw new IllegalArgumentException("Checkpoint intervals must be nonnegative");
         boolean resume=Boolean.getBoolean("wind.resume")&&Files.isRegularFile(checkpoint);
@@ -32,44 +46,88 @@ public final class WindSimulation {
         Terrain terrain=Terrain.load(Paths.get(c.terrainFile));MacSolver s=new MacSolver(c,terrain);
         long started=System.nanoTime();
         String checkpointTerrainHash="",checkpointWaterHash="";
+        SolverCheckpoint.Header checkpointHeader=null;
         if(checkpointEvery>0||resume){checkpointTerrainHash=sha256(Paths.get(c.terrainFile));if(!c.waterMaskFile.isEmpty())checkpointWaterHash=sha256(Paths.get(c.waterMaskFile));}
         System.out.printf("Case %s | %dx%dx%d | from %.1f deg, speed %.2f m/s | dxyz %.3f %.3f %.3f m%n",c.caseName,s.nx,s.ny,s.nz,c.windFromDegrees,c.speed,s.dx,s.dy,s.dz);
         if(resume){
-            SolverCheckpoint.load(checkpoint,s,checkpointTerrainHash,checkpointWaterHash);
+            checkpointHeader=SolverCheckpoint.load(checkpoint,s,checkpointTerrainHash,checkpointWaterHash);
             if(s.time>c.endTime+1e-9)throw new IOException("Checkpoint time exceeds the requested end time; cannot rewind a saved flow state");
             Path oldLog=out.resolve("diagnostics.csv");
             if(Files.exists(oldLog))Files.move(oldLog,out.resolve("diagnostics-before-resume-"+System.currentTimeMillis()+".csv"));
             Files.writeString(out.resolve("RESUMED"),"step="+s.step+"\ntime_s="+s.time+"\n",StandardCharsets.UTF_8);
             System.out.printf("Resumed validated checkpoint: step=%d t=%.9f s%n",s.step,s.time);
         }else s.initialize();
+        Files.deleteIfExists(out.resolve("PAUSED"));
         System.out.printf("Initialized: pressure residual=%.3e, iterations=%d, elapsed=%.1f s%n",s.lastPressureResidual,s.lastPressureIterations,(System.nanoTime()-started)*1e-9);
+        writeProgress(s,out,"running",started,checkpointHeader);
         try(PrintWriter log=writer(out.resolve("diagnostics.csv"))){
             log.println("step,time_s,dt_s,cfl,max_speed_mps,div_rms_s1,div_max_s1,poisson_rel_residual,poisson_iterations,relative_change,kinetic_energy_j,mass_imbalance_fraction");
             writeDiagnostics(s,log,s.diagnostics());log.flush();
             while(s.time<c.endTime-1e-9){
                 if(s.step>=c.maxSteps)throw new ArithmeticException("Maximum steps reached before physical end time");
                 double dt=Math.min(s.stableDt(),c.endTime-s.time);s.advance(dt);
-                if(checkpointEvery>0&&(s.step==checkpointFirst||s.step%checkpointEvery==0||s.time>=c.endTime-1e-9)){
+                boolean pause=Files.isRegularFile(pauseRequest),requested=Files.isRegularFile(checkpointRequest);
+                if(pause||requested||(checkpointEvery>0&&(s.step==checkpointFirst||s.step%checkpointEvery==0||s.time>=c.endTime-1e-9))){
+                    if(checkpointTerrainHash.isEmpty()){
+                        checkpointTerrainHash=sha256(Paths.get(c.terrainFile));
+                        if(!c.waterMaskFile.isEmpty())checkpointWaterHash=sha256(Paths.get(c.waterMaskFile));
+                    }
                     long checkpointStarted=System.nanoTime();
-                    SolverCheckpoint.save(checkpoint,s,checkpointTerrainHash,checkpointWaterHash);
+                    checkpointHeader=SolverCheckpoint.save(checkpoint,s,checkpointTerrainHash,checkpointWaterHash);
                     System.out.printf("Checkpoint saved: step=%d t=%.9f s bytes=%d wall=%.1f s%n",s.step,s.time,Files.size(checkpoint),(System.nanoTime()-checkpointStarted)*1e-9);
+                    Files.deleteIfExists(checkpointRequest);
+                    writeProgress(s,out,"running",started,checkpointHeader);
                 }
-                if(s.step%c.outputEvery==0||s.time>=c.endTime-1e-9){
+                if(s.step%c.outputEvery==0||s.time>=c.endTime-1e-9||pause){
                     double[] d=s.diagnostics();writeDiagnostics(s,log,d);System.out.printf("step=%d t=%.2f s dt=%.3f CFL=%.3f |V|max=%.3f divRMS=%.3e residual=%.2e CG=%d change=%s elapsed=%.1f s%n",s.step,s.time,dt,s.lastCfl,d[2],d[0],s.lastPressureResidual,s.lastPressureIterations,Double.isFinite(s.lastChange)?String.format(Locale.ROOT,"%.3e",s.lastChange):"not-recorded",(System.nanoTime()-started)*1e-9);log.flush();
+                    writeProgress(s,out,"running",started,checkpointHeader);
+                }
+                if(pause){
+                    atomicText(out.resolve("PAUSED"),"step="+s.step+"\ntime_s="+s.time+"\ncheckpoint_sha256="+checkpointHeader.sha256+"\n");
+                    Files.deleteIfExists(pauseRequest);
+                    writeProgress(s,out,"paused",started,checkpointHeader);
+                    System.out.printf("Paused after a verified checkpoint: step=%d t=%.9f s%n",s.step,s.time);
+                    // The parent distinguishes an intentional resumable pause from failure.
+                    System.exit(75);
                 }
             }
         }
+        writeProgress(s,out,"exporting",started,checkpointHeader);
         s.releaseTransientBuffersForExport();System.gc();
         writeOutputs(s,out,(System.nanoTime()-started)*1e-9);
         if(c.renderResults)ResultRenderer.main(new String[]{out.toString()});
         // A completed exported case can be reproduced from its recorded inputs;
         // retain the large recovery file only while computation/export is incomplete.
+        writeNumericalManifest(out);
         writeHashes(out);
-        Files.write(out.resolve("COMPLETED"),("case="+c.caseName+"\ntime_s="+s.time+"\n").getBytes(StandardCharsets.UTF_8));
+        atomicText(out.resolve("COMPLETED"),"case="+c.caseName+"\ntime_s="+s.time+"\nnumerical_manifest_sha256="+sha256(out.resolve("NUMERICAL_SHA256SUMS.txt"))+"\nchild_manifest_sha256="+sha256(out.resolve("SHA256SUMS.txt"))+"\n");
         Files.deleteIfExists(checkpoint);
+        writeProgress(s,out,"completed",started,null);
         System.out.println("Completed: "+out.toAbsolutePath());
     }
-    private static PrintWriter writer(Path path)throws IOException{return new PrintWriter(Files.newBufferedWriter(path,StandardCharsets.UTF_8));}
+    private static void atomicText(Path path,String text)throws IOException{
+        Path temporary=path.resolveSibling(path.getFileName()+".tmp");
+        Files.writeString(temporary,text,StandardCharsets.UTF_8);
+        Files.move(temporary,path,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+    }
+    private static void writeProgress(MacSolver s,Path out,String status,long started,SolverCheckpoint.Header checkpoint)throws IOException{
+        String text=String.format(Locale.ROOT,"{\n  \"status\": \"%s\",\n  \"updated_utc\": \"%s\",\n  \"direction_from_deg\": %.9f,\n  \"grid\": [%d,%d,%d],\n  \"step\": %d,\n  \"physical_time_s\": %.9f,\n  \"target_time_s\": %.9f,\n  \"fraction_of_direction_time\": %.12f,\n  \"last_dt_s\": %.9f,\n  \"last_cfl\": %.9f,\n  \"pressure_relative_residual\": %.12e,\n  \"wall_time_current_segment_s\": %.3f,\n  \"checkpoint_step\": %s,\n  \"checkpoint_time_s\": %s\n}\n",status,java.time.Instant.now(),s.config.windFromDegrees,s.nx,s.ny,s.nz,s.step,s.time,s.config.endTime,s.time/s.config.endTime,s.lastDt,s.lastCfl,s.lastPressureResidual,(System.nanoTime()-started)*1e-9,checkpoint==null?"null":Integer.toString(checkpoint.step),checkpoint==null?"null":Double.toString(checkpoint.time));
+        atomicText(out.resolve("progress.json"),text);
+    }
+    private static void writeNumericalManifest(Path out)throws Exception{
+        StringBuilder text=new StringBuilder();
+        String[] names={"case.properties","metadata.properties","diagnostics.csv","summary.json","terrain.csv","slice.csv","section.csv","mast-water.csv","mast-summary.json","expanded-batch.properties"};
+        for(String name:names){Path file=out.resolve(name);if(Files.isRegularFile(file))text.append(sha256(file)).append("  ").append(name).append('\n');}
+        atomicText(out.resolve("NUMERICAL_SHA256SUMS.txt"),text.toString());
+    }
+    private static PrintWriter writer(Path path)throws IOException{
+        return new PrintWriter(Files.newBufferedWriter(path,StandardCharsets.UTF_8)){
+            @Override public void close(){
+                super.close();
+                if(super.checkError())throw new java.io.UncheckedIOException("Output write failed: "+path,new IOException("PrintWriter reported an output error"));
+            }
+        };
+    }
     private static void writeDiagnostics(MacSolver s,PrintWriter out,double[] d){out.printf(Locale.ROOT,"%d,%.9f,%.9f,%.9f,%.9f,%.12e,%.12e,%.12e,%d,%s,%.12e,%.12e%n",s.step,s.time,s.lastDt,s.lastCfl,d[2],d[0],d[1],s.lastPressureResidual,s.lastPressureIterations,Double.isFinite(s.lastChange)?String.format(Locale.ROOT,"%.12e",s.lastChange):"",d[3],d[4]);}
     private static double interpolate(MacSolver s,int i,int j,double height,int component){
         double kk=(height-s.config.zMin)/s.dz-.5;int k=(int)Math.floor(kk);double t=kk-k;
@@ -203,6 +261,6 @@ public final class WindSimulation {
         }
     }
     static String sha256(Path path)throws Exception{MessageDigest md=MessageDigest.getInstance("SHA-256");try(java.io.InputStream in=Files.newInputStream(path)){byte[] b=new byte[65536];int read;while((read=in.read(b))>=0)md.update(b,0,read);}StringBuilder out=new StringBuilder();for(byte b:md.digest())out.append(String.format("%02x",b&255));return out.toString();}
-    private static void writeHashes(Path out)throws Exception{try(PrintWriter hashes=writer(out.resolve("SHA256SUMS.txt"));Stream<Path> paths=Files.list(out)){for(Path p:(Iterable<Path>)paths.sorted()::iterator)if(Files.isRegularFile(p)&&!p.getFileName().toString().equals("SHA256SUMS.txt")&&!p.getFileName().toString().startsWith("state.checkpoint"))hashes.println(sha256(p)+"  "+p.getFileName());}}
+    private static void writeHashes(Path out)throws Exception{try(PrintWriter hashes=writer(out.resolve("SHA256SUMS.txt"));Stream<Path> paths=Files.list(out)){for(Path p:(Iterable<Path>)paths.sorted()::iterator){String name=p.getFileName().toString();if(Files.isRegularFile(p)&&!name.equals(".case.lock")&&!name.equals("SHA256SUMS.txt")&&!name.equals("progress.json")&&!name.endsWith(".tmp")&&!name.endsWith(".request")&&!name.startsWith("state.checkpoint"))hashes.println(sha256(p)+"  "+p.getFileName());}}}
 }
 
