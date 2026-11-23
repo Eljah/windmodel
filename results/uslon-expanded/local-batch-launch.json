@@ -1,0 +1,39 @@
+{
+  "status": "started",
+  "started_utc": "2026-11-23T19:57:22.872838+00:00",
+  "command": [
+    "java",
+    "-Xmx512m",
+    "-XX:+UseSerialGC",
+    "-XX:NewSize=128m",
+    "-XX:MaxNewSize=128m",
+    "-XX:MinHeapFreeRatio=5",
+    "-XX:MaxHeapFreeRatio=10",
+    "-Dwind.compact=true",
+    "-Dwind.mg=true",
+    "-Dwind.mg.interpolation=linear",
+    "-Dwind.mg.firstHorizontalFactor=2",
+    "-Dwind.threads=8",
+    "-Dwind.checkpoint.every=250",
+    "-Dwind.checkpoint.first=3",
+    "-Dwind.resume=true",
+    "-cp",
+    "/workspace/scratch/7b4ad09626b8/windmodel/target/windmodel-local-production-20261123.jar",
+    "solver.verified.ExpandedMastBatch",
+    "--run",
+    "--heap-mib",
+    "8704",
+    "--render"
+  ],
+  "jar_sha256": "e3c785ef86cb6a5ec63c60ee90a2ee9259427e6100430bcd0871a2eab781ca5c",
+  "grid": [
+    1056,
+    1056,
+    72
+  ],
+  "directions": 24,
+  "physical_end_time_s": 1800,
+  "automatic_atlas_after_all_cases": true,
+  "checkpoint_interval_steps": 250,
+  "first_checkpoint_step": 3
+}

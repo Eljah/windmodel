@@ -2,6 +2,7 @@ package solver.verified;
 
 import java.io.IOException;
 import java.io.Reader;
+import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,7 +29,7 @@ public final class ExpandedMastBatch {
     private ExpandedMastBatch() { }
 
     public static void main(String[] args) throws Exception {
-        int grid=1056, only=-1, heap=16384; double endTime=1800; boolean run=false;
+        int grid=1056, only=-1, heap=16384; double endTime=1800; boolean run=false,render=false;
         for(int i=0;i<args.length;i++) {
             switch(args[i]) {
                 case "--grid": grid=Integer.parseInt(args[++i]); break;
@@ -36,12 +37,14 @@ public final class ExpandedMastBatch {
                 case "--heap-mib": heap=Integer.parseInt(args[++i]); break;
                 case "--end-time": endTime=Double.parseDouble(args[++i]); break;
                 case "--run": run=true; break;
+                case "--render": render=true; break;
                 case "--prepare-only": break;
                 default: throw new IllegalArgumentException("Unknown option: "+args[i]);
             }
         }
         if(grid<4||grid>1056||1056%grid!=0||only>=360||only< -1||(only>=0&&only%15!=0)||heap<512||!Double.isFinite(endTime)||endTime<=0)
             throw new IllegalArgumentException("Grid must divide 1056; direction must be 0,15,...345; heap >=512 MiB; time positive");
+        if(render&&(!run||only>=0||grid!=1056||endTime!=1800))throw new IllegalArgumentException("--render requires the complete 24-direction fine-grid 1800-second run");
         String tag="g"+grid+(endTime==1800?"":"-t"+Double.toString(endTime).replace('.','_'));
         Path cases=Paths.get("cases/uslon-expanded-mast15",tag);
         Path results=Paths.get("results/uslon-expanded-mast15",tag);
@@ -56,10 +59,14 @@ public final class ExpandedMastBatch {
         if(!run) return;
         Path java=Paths.get(System.getProperty("java.home"),"bin",System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win")?"java.exe":"java");
         String codeHash=codeFingerprint();
+        String runtimeHash=runtimeFingerprint();
         String terrainHash=WindSimulation.sha256(Paths.get("data/uslon-expanded/verkhny_uslon_expanded_dem_1057.csv"));
         String maskHash=WindSimulation.sha256(Paths.get("data/uslon-expanded/water_mask_1056.u8"));
+        int completed=0;
+        Files.createDirectories(results);
         for(int angle=0;angle<360;angle+=15) {
             if(only>=0&&only!=angle)continue;
+            writeBatchStatus(results,"running",angle,completed,only<0?24:1);
             Path cfg=cases.resolve(String.format(Locale.ROOT,"from-%03d.properties",angle));
             Path out=results.resolve(String.format(Locale.ROOT,"d%03d",angle));
             Path receipt=out.resolve("expanded-batch.properties");
@@ -67,27 +74,48 @@ public final class ExpandedMastBatch {
             if(Files.exists(out.resolve("COMPLETED"))) {
                 Properties p=new Properties();
                 if(Files.isRegularFile(receipt))try(Reader r=Files.newBufferedReader(receipt)){p.load(r);}
-                if(configHash.equals(p.getProperty("config_sha256"))&&codeHash.equals(p.getProperty("code_sha256"))&&terrainHash.equals(p.getProperty("terrain_sha256"))&&maskHash.equals(p.getProperty("water_mask_sha256"))) {
+                if(configHash.equals(p.getProperty("config_sha256"))&&codeHash.equals(p.getProperty("code_sha256"))&&terrainHash.equals(p.getProperty("terrain_sha256"))&&maskHash.equals(p.getProperty("water_mask_sha256"))&&runtimeHash.equals(p.getProperty("runtime_sha256"))) {
                     verifyOutputManifest(out);
-                    System.out.printf("Reusing checked completed direction %03d%n",angle);continue;
+                    completed++;System.out.printf("Reusing checked completed direction %03d%n",angle);continue;
                 }
                 throw new IOException("Existing result provenance differs; preserve it and choose a new results directory: "+out);
             }
             if(Files.exists(out.resolve("summary.json")))throw new IOException("Incomplete result needs inspection: "+out);
             Files.createDirectories(out);
-            ProcessBuilder b=new ProcessBuilder(java.toString(),"-Xmx"+heap+"m","-Djava.awt.headless=true","-cp",System.getProperty("java.class.path"),WindSimulation.class.getName(),cfg.toString());
+            java.util.List<String> command=new java.util.ArrayList<>();
+            command.add(java.toString());command.add("-Xmx"+heap+"m");command.add("-Djava.awt.headless=true");
+            for(String argument:ManagementFactory.getRuntimeMXBean().getInputArguments())
+                if(argument.equals("-XX:+UseSerialGC")||argument.startsWith("-XX:NewSize=")||argument.startsWith("-XX:MaxNewSize=")||argument.startsWith("-XX:MinHeapFreeRatio=")||argument.startsWith("-XX:MaxHeapFreeRatio="))command.add(argument);
+            for(String key:System.getProperties().stringPropertyNames())if(key.startsWith("wind."))
+                command.add("-D"+key+"="+System.getProperty(key));
+            command.add("-cp");command.add(System.getProperty("java.class.path"));
+            command.add(WindSimulation.class.getName());command.add(cfg.toString());
+            ProcessBuilder b=new ProcessBuilder(command);
             b.redirectErrorStream(true); b.redirectOutput(out.resolve("run.log").toFile());
             Process child=b.start();
             Thread hook=new Thread(child::destroy,"expanded-case-cleanup"); Runtime.getRuntime().addShutdownHook(hook);
             int status;
             try{status=child.waitFor();}finally{Runtime.getRuntime().removeShutdownHook(hook);}
-            if(status!=0||!Files.exists(out.resolve("COMPLETED")))throw new IOException("Direction "+angle+" did not complete; inspect "+out.resolve("run.log"));
-            Files.writeString(receipt,"config_sha256="+configHash+"\ncode_sha256="+codeHash+"\nterrain_sha256="+terrainHash+"\nwater_mask_sha256="+maskHash+"\n",StandardCharsets.UTF_8);
+            if(status!=0||!Files.exists(out.resolve("COMPLETED"))){writeBatchStatus(results,"failed",angle,completed,only<0?24:1);throw new IOException("Direction "+angle+" did not complete; inspect "+out.resolve("run.log"));}
+            Files.writeString(receipt,"config_sha256="+configHash+"\ncode_sha256="+codeHash+"\nterrain_sha256="+terrainHash+"\nwater_mask_sha256="+maskHash+"\nruntime_sha256="+runtimeHash+"\n",StandardCharsets.UTF_8);
             // The child's redirected run.log is closed only after waitFor().
             // Include its last message, COMPLETED and the batch receipt in the final manifest.
             refreshOutputManifest(out);
+            completed++;
             System.out.printf("Completed direction %03d%n",angle);
         }
+        if(render){
+            writeBatchStatus(results,"rendering",-1,completed,24);
+            Process pictures=new ProcessBuilder(java.toString(),"-Xmx1g","-Djava.awt.headless=true","-cp",System.getProperty("java.class.path"),ExpandedAtlasRenderer.class.getName(),results.toString()).inheritIO().start();
+            if(pictures.waitFor()!=0){writeBatchStatus(results,"render_failed",-1,completed,24);throw new IOException("Numerical cases completed but atlas rendering failed");}
+        }
+        writeBatchStatus(results,"completed",-1,completed,only<0?24:1);
+    }
+
+    private static void writeBatchStatus(Path root,String status,int direction,int completed,int total) throws IOException {
+        Path tmp=root.resolve("batch-status.json.tmp"),dest=root.resolve("batch-status.json");
+        Files.writeString(tmp,"{\n  \"status\": \""+status+"\",\n  \"current_direction_deg\": "+direction+",\n  \"completed_directions\": "+completed+",\n  \"total_directions\": "+total+",\n  \"updated_utc\": \""+java.time.Instant.now()+"\"\n}\n",StandardCharsets.UTF_8);
+        Files.move(tmp,dest,StandardCopyOption.REPLACE_EXISTING);
     }
 
     /** Finalizes checksums only after the child has exited and the receipt is written. */
@@ -163,6 +191,14 @@ public final class ExpandedMastBatch {
                 md.update(Files.readAllBytes(p));
             }
         }
+        StringBuilder hex=new StringBuilder();for(byte b:md.digest())hex.append(String.format(Locale.ROOT,"%02x",b&255));
+        return hex.toString();
+    }
+    private static String runtimeFingerprint() throws Exception {
+        java.security.MessageDigest md=java.security.MessageDigest.getInstance("SHA-256");
+        java.util.List<String> names=new java.util.ArrayList<>(System.getProperties().stringPropertyNames());
+        java.util.Collections.sort(names);
+        for(String key:names)if(key.startsWith("wind."))md.update((key+"="+System.getProperty(key)+"\n").getBytes(StandardCharsets.UTF_8));
         StringBuilder hex=new StringBuilder();for(byte b:md.digest())hex.append(String.format(Locale.ROOT,"%02x",b&255));
         return hex.toString();
     }

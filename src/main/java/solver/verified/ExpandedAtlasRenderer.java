@@ -36,6 +36,7 @@ import javax.imageio.ImageIO;
  * denser per unit distance, while the computational grid is exactly 10 times finer.
  *
  * Usage: ExpandedAtlasRenderer RESULTS_ROOT [OUTPUT_DIR] [--preview=135]
+ *        ExpandedAtlasRenderer --probe=PROBE_DIR [OUTPUT_DIR]
  *        ExpandedAtlasRenderer --coverage DATA_DIR OUTPUT_PNG
  *
  * Full atlases require all 24 completed independent cases at t=1800 s.
@@ -58,6 +59,12 @@ public final class ExpandedAtlasRenderer {
             Grid data = coverage(Paths.get(args[1]));
             write(render(data,true,2),Paths.get(args[2]));
             return;
+        }
+        if(args.length>0&&args[0].startsWith("--probe=")){
+            if(args.length>2)throw new IllegalArgumentException("Expected --probe=PROBE_DIR [OUTPUT_DIR]");
+            Path dir=Paths.get(args[0].substring(8));
+            if(args[0].length()==8)throw new IllegalArgumentException("Missing probe directory");
+            renderProbe(dir,args.length==2?Paths.get(args[1]):dir.resolve("preview"));return;
         }
         if (args.length < 1) throw new IllegalArgumentException("Expected RESULTS_ROOT or --coverage DATA_DIR OUTPUT_PNG");
         Path root=Paths.get(args[0]), out=root.resolve("atlas-expanded"); Integer preview=null;
@@ -114,6 +121,45 @@ public final class ExpandedAtlasRenderer {
         }
     }
 
+    /** A diagnostic probe is never admitted to the full-atlas code path. */
+    private static void renderProbe(Path dir,Path out)throws IOException{
+        Properties p=probeMetadata(dir);
+        int direction=integer(p,"wind_from_deg");
+        Grid grid=loadCase(dir,direction,p);
+        BufferedImage detailed=render(grid,false,detailedPixelsPerCell(grid.nx,grid.ny));
+        String stem=String.format("probe-from-%03d",direction);
+        write(detailed,out.resolve(stem+"-native.png"));
+        int width=2112,height=(int)Math.round(width*(double)detailed.getHeight()/detailed.getWidth());
+        BufferedImage chat=new BufferedImage(width,height,BufferedImage.TYPE_INT_RGB);
+        Graphics2D g=graphics(chat);g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g.drawImage(detailed,0,0,width,height,null);g.dispose();write(chat,out.resolve(stem+"-chat.png"));
+        Properties rendering=new Properties();
+        rendering.setProperty("renderer","ExpandedAtlasRenderer diagnostic probe preview");
+        rendering.setProperty("execution_kind","diagnostic_probe");
+        rendering.setProperty("source_directory",dir.toAbsolutePath().normalize().toString());
+        rendering.setProperty("source_completion_marker","PROBE_COMPLETED");
+        rendering.setProperty("source_csv","mast-water.csv");
+        rendering.setProperty("full_24_direction_atlas","false");
+        rendering.setProperty("actual_physical_time_s",p.getProperty("time_s"));
+        rendering.setProperty("actual_steps",p.getProperty("steps"));
+        rendering.setProperty("case_requested_end_time_s",p.getProperty("case_requested_end_time_s"));
+        rendering.setProperty("full_case_time_reached",p.getProperty("full_case_time_reached"));
+        rendering.setProperty("nx",p.getProperty("nx"));rendering.setProperty("ny",p.getProperty("ny"));
+        rendering.setProperty("dx_m",p.getProperty("dx_m"));rendering.setProperty("dy_m",p.getProperty("dy_m"));
+        rendering.setProperty("colour_sampling","Every original calculation cell; constant colour inside cell; no velocity interpolation");
+        rendering.setProperty("arrow_stride_cells",Integer.toString(ARROW_STRIDE));
+        rendering.setProperty("arrow_spacing_x_m",Double.toString(ARROW_STRIDE*grid.dx));
+        rendering.setProperty("arrow_spacing_y_m",Double.toString(ARROW_STRIDE*grid.dy));
+        rendering.setProperty("detailed_pixels_per_cell",Integer.toString(detailedPixelsPerCell(grid.nx,grid.ny)));
+        rendering.setProperty("detailed_map_width_px",Integer.toString(grid.nx*detailedPixelsPerCell(grid.nx,grid.ny)));
+        rendering.setProperty("chat_width_px",Integer.toString(width));
+        rendering.setProperty("chat_sampling","Downscaled overview of the native map; not a new wind calculation");
+        try(java.io.Writer writer=Files.newBufferedWriter(out.resolve("render-metadata.properties"),StandardCharsets.UTF_8)){
+            rendering.store(writer,"INITIAL DIAGNOSTIC PROBE; actual time only, not the requested final atlas");
+        }
+        detailed.flush();chat.flush();
+    }
+
     private static Grid coverage(Path data) throws IOException {
         String json=Files.readString(data.resolve("dem_provenance.json"));
         Matcher dims=Pattern.compile("\\\"cells\\\"\\s*:\\s*\\[\\s*(\\d+)\\s*,\\s*(\\d+)\\s*\\]").matcher(json);
@@ -142,6 +188,41 @@ public final class ExpandedAtlasRenderer {
         return p;
     }
 
+    private static Properties probeMetadata(Path dir)throws IOException{
+        for(String name:new String[]{"PROBE_COMPLETED","metadata.properties","case.properties","summary.json","mast-water.csv","probe-report.json"})
+            if(!Files.isRegularFile(dir.resolve(name)))throw new IOException("Incomplete diagnostic probe, missing "+dir.resolve(name));
+        if(Files.exists(dir.resolve("COMPLETED")))throw new IOException("Ambiguous diagnostic probe with ordinary COMPLETED marker: "+dir);
+        Properties p=properties(dir.resolve("metadata.properties")),done=properties(dir.resolve("PROBE_COMPLETED")),c=properties(dir.resolve("case.properties"));
+        String report=Files.readString(dir.resolve("probe-report.json")),summary=Files.readString(dir.resolve("summary.json"));
+        if(!"diagnostic_probe".equals(p.getProperty("execution_kind"))||!"diagnostic_probe".equals(done.getProperty("execution_kind"))
+                ||!"diagnostic_probe".equals(jsonString(report,"execution_kind"))||!"diagnostic_probe".equals(jsonString(summary,"execution_kind"))
+                ||!"succeeded".equals(jsonString(report,"status")))throw new IOException("Probe has not successfully completed: "+dir);
+        if(!"false".equals(done.getProperty("construct_only"))||!"true".equals(p.getProperty("initialization_complete"))
+                ||jsonBoolean(report,"construct_only")||!jsonBoolean(report,"initialization_complete")||!jsonBoolean(report,"export_requested"))
+            throw new IOException("Probe has no exported initialized wind field: "+dir);
+        double time=number(p,"time_s"),requested=number(c,"end_time_s");
+        if(time<0||time>requested+1e-7)throw new IOException("Invalid probe time");
+        for(double q:new double[]{number(p,"actual_physical_time_s"),number(done,"actual_physical_time_s"),jsonNumber(report,"actual_physical_time_s"),
+                jsonNumber(summary,"actual_physical_time_s"),jsonNumber(summary,"time_s")})
+            if(Math.abs(q-time)>1e-7)throw new IOException("Disagreeing actual probe times: "+dir);
+        for(double q:new double[]{number(p,"case_requested_end_time_s"),number(done,"case_requested_end_time_s"),jsonNumber(report,"case_requested_end_time_s"),jsonNumber(summary,"case_requested_end_time_s")})
+            if(Math.abs(q-requested)>1e-7)throw new IOException("Disagreeing requested probe/case times: "+dir);
+        boolean reached=time>=requested-1e-9;
+        if(!Boolean.toString(reached).equals(p.getProperty("full_case_time_reached"))||!Boolean.toString(reached).equals(done.getProperty("full_case_time_reached"))
+                ||jsonBoolean(report,"full_case_time_reached")!=reached||jsonBoolean(summary,"full_case_time_reached")!=reached)
+            throw new IOException("Disagreeing completion claims in diagnostic probe: "+dir);
+        int direction=integer(p,"wind_from_deg"),steps=integer(p,"steps");
+        if(direction<0||direction>345||direction%15!=0||steps<0||steps>integer(done,"requested_probe_steps"))throw new IOException("Invalid probe direction/step count");
+        if(Math.abs(number(c,"wind_from_deg")-direction)>1e-7||Math.abs(jsonNumber(report,"wind_from_deg")-direction)>1e-7
+                ||integer(done,"actual_steps")!=steps||Math.abs(jsonNumber(report,"actual_steps")-steps)>1e-7||Math.abs(jsonNumber(summary,"steps")-steps)>1e-7)
+            throw new IOException("Disagreeing diagnostic probe direction/steps: "+dir);
+        for(String key:new String[]{"nx","ny","nz"})if(integer(p,key)!=integer(c,key))throw new IOException("Probe/case grid mismatch: "+key);
+        double residual=jsonNumber(summary,"pressure_relative_residual");
+        if(!(residual>=0&&residual<=number(c,"pressure_relative_tolerance")*1.05))throw new IOException("Probe pressure residual exceeds requested tolerance");
+        if(Math.abs(number(p,"mast_height_m")-15)>1e-6)throw new IOException("This atlas requires the requested 15 m mast height");
+        return p;
+    }
+
     private static void comparable(Properties a,Properties b) throws IOException {
         for(String key:new String[]{"nx","ny","nz","dx_m","dy_m","dz_m","center_lat","center_lon","time_s","mast_height_m","wind_speed_mps","mast_plane_z_m","water_level_m","nu_m2ps","z_min_m","z_max_m"})
             if(Math.abs(number(a,key)-number(b,key))>1e-7)throw new IOException("Non-comparable atlas metadata: "+key);
@@ -149,10 +230,16 @@ public final class ExpandedAtlasRenderer {
     }
 
     private static Grid loadCase(Path dir,int direction,boolean full) throws IOException {
-        Properties p=caseMetadata(dir,direction,full),c=properties(dir.resolve("case.properties"));
+        return loadCase(dir,direction,caseMetadata(dir,direction,full));
+    }
+
+    private static Grid loadCase(Path dir,int direction,Properties p) throws IOException {
+        Properties c=properties(dir.resolve("case.properties"));
         Grid grid=new Grid(integer(p,"nx"),integer(p,"ny"));grid.direction=direction;
         grid.dx=number(p,"dx_m");grid.dy=number(p,"dy_m");grid.centerLat=number(p,"center_lat");grid.centerLon=number(p,"center_lon");
         grid.time=number(p,"time_s");grid.inlet=number(p,"wind_speed_mps");grid.planeZ=number(p,"mast_plane_z_m");
+        grid.probe="diagnostic_probe".equals(p.getProperty("execution_kind"));
+        if(grid.probe){grid.steps=integer(p,"steps");grid.requestedTime=number(p,"case_requested_end_time_s");}
         byte[] seen=new byte[grid.n];int count=0,waterCount=0;double westLon=Double.NaN,eastLon=Double.NaN,southLat=Double.NaN,northLat=Double.NaN;
         try(BufferedReader r=Files.newBufferedReader(dir.resolve("mast-water.csv"),StandardCharsets.UTF_8)){
             String first=r.readLine();if(first==null)throw new IOException("Empty mast-water.csv");
@@ -195,16 +282,20 @@ public final class ExpandedAtlasRenderer {
     private static BufferedImage render(Grid d,boolean coverage,int ppc) {
         int mapW=d.nx*ppc,mapH=d.ny*ppc;
         double scale=mapW/2112.0;int left=(int)Math.round(155*scale),top=(int)Math.round(230*scale);
-        int width=mapW+(int)Math.round(280*scale),height=mapH+(int)Math.round(525*scale);
+        int width=mapW+(int)Math.round(280*scale),height=mapH+(int)Math.round((d.probe?570:525)*scale);
         BufferedImage im=new BufferedImage(width,height,BufferedImage.TYPE_INT_RGB);Graphics2D g=graphics(im);
         g.setColor(BG);g.fillRect(0,0,width,height);
         text(g,coverage?"ВЕРХНИЙ УСЛОН — КАЗАНЬ — ЗЕЛЁНЫЙ БОР":"ВЕРХНИЙ УСЛОН / ВЕТЕР НА ВЫСОТЕ МАЧТЫ",left,(int)(51*scale),(int)(27*scale),TEAL,true);
         String title=coverage?"Расширенная область: 22 × 22 км":String.format("Ветер ОТ %03d° · 15 м над уровнем Волги",d.direction);
         text(g,title,left,(int)(112*scale),(int)(48*scale),INK,true);
         String subtitle=coverage?"Область подготовлена; поле ветра ещё не рассчитано":String.format("%.0f м/с на границе · %.0f с модельного времени · приближённый сценарий",d.inlet,d.time);
-        text(g,subtitle,left,(int)(166*scale),(int)(29*scale),coverage?AMBER:MUTED,coverage);
-        if(!coverage&&Math.abs(d.time-1800)>1e-6)text(g,String.format("КОНТРОЛЬНЫЙ ПРОГОН · %d × %d ячеек · шаг %.3f м · не итоговый атлас",d.nx,d.ny,d.dx),left,(int)(207*scale),(int)(24*scale),AMBER,true);
-        else text(g,String.format("%d × %d ячеек · шаг %.3f × %.3f м · север сверху",d.nx,d.ny,d.dx,d.dy),left,(int)(207*scale),(int)(24*scale),MUTED,false);
+        if(d.probe){
+            g.setColor(new Color(255,231,190));g.fillRoundRect(left-(int)(12*scale),(int)(132*scale),mapW+(int)(24*scale),(int)(49*scale),(int)(8*scale),(int)(8*scale));
+            text(g,String.format("НАЧАЛЬНЫЙ КОНТРОЛЬНЫЙ ПРОГОН · t = %.6f с",d.time),left,(int)(166*scale),(int)(29*scale),new Color(147,50,15),true);
+            text(g,String.format("%d × %d ячеек · шаг %.3f м · на границе %.0f м/с · шагов: %d · не итоговый атлас",d.nx,d.ny,d.dx,d.inlet,d.steps),left,(int)(207*scale),(int)(24*scale),AMBER,true);
+        }else text(g,subtitle,left,(int)(166*scale),(int)(29*scale),coverage?AMBER:MUTED,coverage);
+        if(!d.probe&&!coverage&&Math.abs(d.time-1800)>1e-6)text(g,String.format("КОНТРОЛЬНЫЙ ПРОГОН · %d × %d ячеек · шаг %.3f м · не итоговый атлас",d.nx,d.ny,d.dx),left,(int)(207*scale),(int)(24*scale),AMBER,true);
+        else if(!d.probe)text(g,String.format("%d × %d ячеек · шаг %.3f × %.3f м · север сверху",d.nx,d.ny,d.dx,d.dy),left,(int)(207*scale),(int)(24*scale),MUTED,false);
         Rectangle2D.Double map=new Rectangle2D.Double(left,top,mapW,mapH);
         BufferedImage raster=new BufferedImage(d.nx,d.ny,BufferedImage.TYPE_INT_RGB);
         for(int j=0;j<d.ny;j++)for(int i=0;i<d.nx;i++){
@@ -249,6 +340,7 @@ public final class ExpandedAtlasRenderer {
             text(g,String.format("Стрелки: направление, шаг %.1f × %.1f м; длина постоянная.",d.dx*ARROW_STRIDE,d.dy*ARROW_STRIDE),left,bottom+(int)(157*scale),(int)(25*scale),INK,false);
             text(g,"Точка: менее 0,2 м/с. Цвет каждой ячейки взят из расчёта без пространственной интерполяции.",left,bottom+(int)(198*scale),(int)(23*scale),MUTED,false);
             text(g,String.format("Плоскость z = %.0f м. Светло-синие Кабаны — ориентиры; мачтовое поле на них не показано.",d.planeZ),left,bottom+(int)(239*scale),(int)(22*scale),MUTED,false);
+            if(d.probe)text(g,String.format("Показано начальное поле на t = %.6f с. Заданный расчёт до %.0f с ещё не выполнен.",d.time,d.requestedTime),left,bottom+(int)(286*scale),(int)(23*scale),new Color(147,50,15),true);
         }
         text(g,"© ESA WorldCover project 2021 · SRTM courtesy USGS · Mapzen / Tilezen",left,height-(int)(22*scale),(int)(20*scale),MUTED,false);
         g.dispose();return im;
@@ -305,11 +397,13 @@ public final class ExpandedAtlasRenderer {
     private static double number(Properties p,String key)throws IOException{try{double q=Double.parseDouble(p.getProperty(key));if(!Double.isFinite(q))throw new NumberFormatException();return q;}catch(RuntimeException e){throw new IOException("Invalid metadata "+key,e);}}
     private static int integer(Properties p,String key)throws IOException{double n=number(p,key);if(n!=(int)n)throw new IOException("Non-integer "+key);return (int)n;}
     private static double jsonNumber(String text,String key)throws IOException{Matcher m=Pattern.compile("\\\""+Pattern.quote(key)+"\\\"\\s*:\\s*([-+0-9.eE]+)").matcher(text);if(!m.find())throw new IOException("Missing "+key);double n=Double.parseDouble(m.group(1));if(!Double.isFinite(n))throw new IOException("Non-finite "+key);return n;}
+    private static String jsonString(String text,String key)throws IOException{Matcher m=Pattern.compile("\\\""+Pattern.quote(key)+"\\\"\\s*:\\s*\\\"([^\\\"]*)\\\"").matcher(text);if(!m.find())throw new IOException("Missing string "+key);return m.group(1);}
+    private static boolean jsonBoolean(String text,String key)throws IOException{Matcher m=Pattern.compile("\\\""+Pattern.quote(key)+"\\\"\\s*:\\s*(true|false)").matcher(text);if(!m.find())throw new IOException("Missing boolean "+key);return Boolean.parseBoolean(m.group(1));}
     private static float[] readFloats(Path path,int n)throws IOException{byte[] data=Files.readAllBytes(path);if(data.length!=4L*n)throw new IOException("Binary float size mismatch: "+path);float[] result=new float[n];ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(result);return result;}
     private static double value(String[] row,Map<String,Integer> map,String key)throws IOException{Integer col=map.get(key);if(col==null)throw new IOException("Missing CSV column "+key);try{return Double.parseDouble(row[col]);}catch(RuntimeException e){throw new IOException("Invalid CSV number "+key,e);}}
     private static int index(double q,int bound)throws IOException{int n=(int)q;if(q!=n||n<0||n>=bound)throw new IOException("Invalid grid index "+q);return n;}
     private static final class Grid{
-        final int nx,ny,n;int direction;double dx,dy,centerLat,centerLon,mLat,mLon,time,inlet,planeZ;float[] h,u,v;byte[] water,cover,geoWater;
+        final int nx,ny,n;int direction,steps;boolean probe;double dx,dy,centerLat,centerLon,mLat,mLon,time,inlet,planeZ,requestedTime;float[] h,u,v;byte[] water,cover,geoWater;
         Grid(int nx,int ny){if(nx<2||ny<2||(long)nx*ny>20_000_000)throw new IllegalArgumentException("Invalid raster grid");this.nx=nx;this.ny=ny;this.n=nx*ny;h=new float[n];u=new float[n];v=new float[n];water=new byte[n];cover=new byte[n];}
         double x(int i){return(i+.5)*dx-nx*dx/2;}double y(int j){return(j+.5)*dy-ny*dy/2;}
     }

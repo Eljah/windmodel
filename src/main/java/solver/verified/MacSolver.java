@@ -15,17 +15,26 @@ public final class MacSolver {
     public final boolean[] fluid;
     public final Face u,v,w;
     public final int[] active;
-    final int[] xm,xp,ym,yp,zm,zp;
-    final double[] diagonal,inverseLineDiagonal,rhs,residual,direction,preconditioned,product;
+    public final boolean compactMemory;
+    private final boolean parallelGrid;
+    private final PressurePreconditioner multigrid;
+    private boolean exportOnly;
+    // Six neighbour bits plus the x/y pressure-outlet flags. Indices follow the regular grid.
+    final byte[] connectivity;
+    final double[] diagonalByMask,inverseLineDiagonal,rhs;
+    double[] residual,direction,preconditioned,product;
     final double cx,cy,cz;
     public double time=0, lastPressureResidual=0, lastChange=0, lastDt=0,lastCfl=0;
     public int step=0,lastPressureIterations=0;
 
     public MacSolver(SimulationConfig config,Terrain terrain){
         config.validate();
-        GridResources.requireHeap(config);
+        compactMemory=GridResources.compactMemoryRequested();
+        GridResources.requireHeap(config,Runtime.getRuntime().maxMemory(),compactMemory);
+        if(compactMemory)lastChange=Double.NaN;
         this.config=config;this.terrain=terrain;
         nx=config.nx;ny=config.ny;nz=config.nz;nxy=nx*ny;n=nxy*nz;
+        parallelGrid=n>=262144&&GridThreads.THREADS>1;
         dx=config.lengthX/nx;dy=config.lengthY/ny;dz=(config.zMax-config.zMin)/nz;
         cx=1/(dx*dx);cy=1/(dy*dy);cz=1/(dz*dz);uIn=config.east();vIn=config.north();
         ground=new double[nxy];fluid=new boolean[n];int count=0;
@@ -36,21 +45,31 @@ public final class MacSolver {
         }
         if(count==0)throw new IllegalArgumentException("No fluid cells");
         active=new int[count];int a=0;for(int id=0;id<n;id++)if(fluid[id])active[a++]=id;
-        pressure=new double[n];rhs=new double[n];residual=new double[n];direction=new double[n];preconditioned=new double[n];product=new double[n];
-        xm=new int[n];xp=new int[n];ym=new int[n];yp=new int[n];zm=new int[n];zp=new int[n];
-        for(int[] neighbors:new int[][]{xm,xp,ym,yp,zm,zp})Arrays.fill(neighbors,-1);
-        diagonal=new double[n];inverseLineDiagonal=new double[n];
+        pressure=new double[n];rhs=new double[n];
+        if(!compactMemory){residual=new double[n];direction=new double[n];preconditioned=new double[n];product=preconditioned;}
+        connectivity=new byte[n];diagonalByMask=new double[256];inverseLineDiagonal=new double[n];
+        // Preserve the original addition order exactly; at most 256 stencils exist.
+        for(int mask=0;mask<256;mask++){
+            double diagonal=0;
+            if((mask&1)!=0)diagonal+=cx;if((mask&2)!=0)diagonal+=cx;
+            if((mask&4)!=0)diagonal+=cy;if((mask&8)!=0)diagonal+=cy;
+            if((mask&16)!=0)diagonal+=cz;if((mask&32)!=0)diagonal+=cz;
+            if((mask&64)!=0)diagonal+=2*cx;if((mask&128)!=0)diagonal+=2*cy;
+            diagonalByMask[mask]=diagonal;
+        }
         for(int id:active){int k=id/nxy,j=(id%nxy)/nx,i=id%nx;
-            if(isFluid(i-1,j,k)){xm[id]=id-1;diagonal[id]+=cx;}
-            if(isFluid(i+1,j,k)){xp[id]=id+1;diagonal[id]+=cx;}
-            if(isFluid(i,j-1,k)){ym[id]=id-nx;diagonal[id]+=cy;}
-            if(isFluid(i,j+1,k)){yp[id]=id+nx;diagonal[id]+=cy;}
-            if(isFluid(i,j,k-1)){zm[id]=id-nxy;diagonal[id]+=cz;}
-            if(isFluid(i,j,k+1)){zp[id]=id+nxy;diagonal[id]+=cz;}
+            int mask=0;
+            if(isFluid(i-1,j,k))mask|=1;
+            if(isFluid(i+1,j,k))mask|=2;
+            if(isFluid(i,j-1,k))mask|=4;
+            if(isFluid(i,j+1,k))mask|=8;
+            if(isFluid(i,j,k-1))mask|=16;
+            if(isFluid(i,j,k+1))mask|=32;
             // Zero pressure at outlet faces, half a cell away from pressure centre.
-            if((i==0&&uIn<0)||(i==nx-1&&uIn>0))diagonal[id]+=2*cx;
-            if((j==0&&vIn<0)||(j==ny-1&&vIn>0))diagonal[id]+=2*cy;
-            inverseLineDiagonal[id]=1/(diagonal[id]-(zm[id]>=0?cz*cz*inverseLineDiagonal[zm[id]]:0));
+            if((i==0&&uIn<0)||(i==nx-1&&uIn>0))mask|=64;
+            if((j==0&&vIn<0)||(j==ny-1&&vIn>0))mask|=128;
+            connectivity[id]=(byte)mask;
+            inverseLineDiagonal[id]=1/(diagonalByMask[mask]-((mask&16)!=0?cz*cz*inverseLineDiagonal[id-nxy]:0));
         }
         u=new Face(0,nx+1,ny,nz);v=new Face(1,nx,ny+1,nz);w=new Face(2,nx,ny,nz+1);
         for(Face f:new Face[]{u,v,w})for(int k=0;k<f.sz;k++)for(int j=0;j<f.sy;j++)for(int i=0;i<f.sx;i++){
@@ -61,6 +80,21 @@ public final class MacSolver {
             else if(f.component==1&&(j==0||j==ny)&&(left||right)&&vIn!=0){f.type[id]=(byte)(((j==0&&vIn>0)||(j==ny&&vIn<0))?2:3);}
             if(f.type[id]!=0)f.values[id]=f.component==0?uIn:f.component==1?vIn:0;
         }
+        bindPressureScratch();
+        multigrid=!Boolean.getBoolean("wind.mg")?null:GridResources.linearMultigridRequested()
+                ?new LinearPressureMultigrid(nx,ny,nz,fluid,connectivity,inverseLineDiagonal,cx,cy,cz)
+                :new PressureMultigrid(nx,ny,nz,fluid,connectivity,inverseLineDiagonal,cx,cy,cz);
+    }
+    public String pressurePreconditioner(){return multigrid==null?"vertical-line block Jacobi":multigrid instanceof LinearPressureMultigrid?"symmetric trilinear multigrid":"symmetric geometric aggregation multigrid";}
+    /** Final export only needs live velocities and pressure. Release the three
+     * former velocity buffers (also PCG scratch in compact mode) before CSV formatting. */
+    public void releaseTransientBuffersForExport(){
+        exportOnly=true;
+        u.buffer=null;v.buffer=null;w.buffer=null;
+        residual=null;direction=null;preconditioned=null;product=null;
+    }
+    private void levels(int count,GridThreads.RangeTask task){
+        if(parallelGrid)GridThreads.ranges(count,1,task);else task.run(0,count);
     }
     public int cell(int i,int j,int k){return (k*ny+j)*nx+i;}
     public double x(int i){return (i+0.5)*dx-config.lengthX/2;}
@@ -84,7 +118,7 @@ public final class MacSolver {
         void swap(){double[] old=values;values=buffer;buffer=old;}
     }
     public void applyBoundaries(){
-        for(Face f:new Face[]{u,v,w})for(int k=0;k<f.sz;k++)for(int j=0;j<f.sy;j++)for(int i=0;i<f.sx;i++){
+        for(Face f:new Face[]{u,v,w})levels(f.sz,(first,last)->{for(int k=first;k<last;k++)for(int j=0;j<f.sy;j++)for(int i=0;i<f.sx;i++){
             int id=f.index(i,j,k);
             if(f.type[id]==0)f.values[id]=0;
             else if(f.type[id]==2)f.values[id]=f.component==0?uIn:vIn;
@@ -94,7 +128,7 @@ public final class MacSolver {
                 if(f.component==1)jj=j==0?1:f.sy-2;
                 f.values[id]=f.values[f.index(ii,jj,k)];
             }
-        }
+        }});
     }
     public double stableDt(){
         double[] max=new double[3];
@@ -102,6 +136,7 @@ public final class MacSolver {
         return Math.min(config.dtMax,config.cfl/(max[0]/dx+max[1]/dy+max[2]/dz+2*config.viscosity*(cx+cy+cz)));
     }
     public void advance(double dt){
+        if(exportOnly)throw new IllegalStateException("Solver working buffers were released for final export");
         if(!(dt>0)||!Double.isFinite(dt))throw new IllegalArgumentException("Invalid time step");
         applyBoundaries();
         double maxU=0,maxV=0,maxW=0;for(double q:u.values)maxU=Math.max(maxU,Math.abs(q));for(double q:v.values)maxV=Math.max(maxV,Math.abs(q));for(double q:w.values)maxW=Math.max(maxW,Math.abs(q));
@@ -110,29 +145,46 @@ public final class MacSolver {
         transport(u,dt);transport(v,dt);transport(w,dt);
         u.swap();v.swap();w.swap();applyBoundaries();project(dt);
         double d=0,norm=0;
-        for(Face f:new Face[]{u,v,w})for(int id=0;id<f.values.length;id++)if(f.type[id]!=0){double q=f.values[id],delta=q-f.buffer[id];if(!Double.isFinite(q))throw new ArithmeticException("Non-finite velocity after projection");d+=delta*delta;norm+=q*q;}
-        lastChange=Math.sqrt(d/Math.max(norm,1e-30));lastDt=dt;time+=dt;step++;
+        for(Face f:new Face[]{u,v,w})for(int id=0;id<f.values.length;id++)if(f.type[id]!=0){double q=f.values[id];if(!Double.isFinite(q))throw new ArithmeticException("Non-finite velocity after projection");if(!compactMemory){double delta=q-f.buffer[id];d+=delta*delta;norm+=q*q;}}
+        lastChange=compactMemory?Double.NaN:Math.sqrt(d/Math.max(norm,1e-30));lastDt=dt;time+=dt;step++;
     }
     private void transport(Face f,double dt){
         System.arraycopy(f.values,0,f.buffer,0,f.values.length);
-        for(int k=0;k<f.sz;k++)for(int j=0;j<f.sy;j++)for(int i=0;i<f.sx;i++){
+        levels(f.sz,(first,last)->{for(int k=first;k<last;k++)for(int j=0;j<f.sy;j++)for(int i=0;i<f.sx;i++){
             int id=f.index(i,j,k);if(f.type[id]!=1)continue;
-            double q=f.values[id],ux,vy,wz;
-            if(f.component==0){ux=q;vy=.25*(v.get(i-1,j,k)+v.get(i,j,k)+v.get(i-1,j+1,k)+v.get(i,j+1,k));wz=.25*(w.get(i-1,j,k)+w.get(i,j,k)+w.get(i-1,j,k+1)+w.get(i,j,k+1));}
-            else if(f.component==1){vy=q;ux=.25*(u.get(i,j-1,k)+u.get(i+1,j-1,k)+u.get(i,j,k)+u.get(i+1,j,k));wz=.25*(w.get(i,j-1,k)+w.get(i,j,k)+w.get(i,j-1,k+1)+w.get(i,j,k+1));}
-            else{wz=q;ux=.25*(u.get(i,j,k-1)+u.get(i+1,j,k-1)+u.get(i,j,k)+u.get(i+1,j,k));vy=.25*(v.get(i,j,k-1)+v.get(i,j+1,k-1)+v.get(i,j,k)+v.get(i,j+1,k));}
-            double west=f.get(i-1,j,k),east=f.get(i+1,j,k),south=f.get(i,j-1,k),north=f.get(i,j+1,k),down=f.get(i,j,k-1),up=f.get(i,j,k+1);
+            double q=f.values[id],ux,vy,wz,west,east,south,north,down,up;
+            if(i>0&&i<f.sx-1&&j>0&&j<f.sy-1&&k>0&&k<f.sz-1){
+                int ui=u.index(i,j,k),vi=v.index(i,j,k),wi=w.index(i,j,k);
+                int upPlane=u.sx*u.sy,vpPlane=v.sx*v.sy,wpPlane=w.sx*w.sy;
+                if(f.component==0){
+                    ux=q;vy=.25*(v.values[vi-1]+v.values[vi]+v.values[vi+v.sx-1]+v.values[vi+v.sx]);
+                    wz=.25*(w.values[wi-1]+w.values[wi]+w.values[wi+wpPlane-1]+w.values[wi+wpPlane]);
+                }else if(f.component==1){
+                    vy=q;ux=.25*(u.values[ui-u.sx]+u.values[ui-u.sx+1]+u.values[ui]+u.values[ui+1]);
+                    wz=.25*(w.values[wi-w.sx]+w.values[wi]+w.values[wi+wpPlane-w.sx]+w.values[wi+wpPlane]);
+                }else{
+                    wz=q;ux=.25*(u.values[ui-upPlane]+u.values[ui-upPlane+1]+u.values[ui]+u.values[ui+1]);
+                    vy=.25*(v.values[vi-vpPlane]+v.values[vi-vpPlane+v.sx]+v.values[vi]+v.values[vi+v.sx]);
+                }
+                int plane=f.sx*f.sy;
+                west=f.values[id-1];east=f.values[id+1];south=f.values[id-f.sx];north=f.values[id+f.sx];down=f.values[id-plane];up=f.values[id+plane];
+            }else{
+                if(f.component==0){ux=q;vy=.25*(v.get(i-1,j,k)+v.get(i,j,k)+v.get(i-1,j+1,k)+v.get(i,j+1,k));wz=.25*(w.get(i-1,j,k)+w.get(i,j,k)+w.get(i-1,j,k+1)+w.get(i,j,k+1));}
+                else if(f.component==1){vy=q;ux=.25*(u.get(i,j-1,k)+u.get(i+1,j-1,k)+u.get(i,j,k)+u.get(i+1,j,k));wz=.25*(w.get(i,j-1,k)+w.get(i,j,k)+w.get(i,j-1,k+1)+w.get(i,j,k+1));}
+                else{wz=q;ux=.25*(u.get(i,j,k-1)+u.get(i+1,j,k-1)+u.get(i,j,k)+u.get(i+1,j,k));vy=.25*(v.get(i,j,k-1)+v.get(i,j+1,k-1)+v.get(i,j,k)+v.get(i,j+1,k));}
+                west=f.get(i-1,j,k);east=f.get(i+1,j,k);south=f.get(i,j-1,k);north=f.get(i,j+1,k);down=f.get(i,j,k-1);up=f.get(i,j,k+1);
+            }
             double advection=ux*(ux>=0?(q-west)/dx:(east-q)/dx)+vy*(vy>=0?(q-south)/dy:(north-q)/dy)+wz*(wz>=0?(q-down)/dz:(up-q)/dz);
             double laplacian=(east-2*q+west)*cx+(north-2*q+south)*cy+(up-2*q+down)*cz;
             f.buffer[id]=q+dt*(-advection+config.viscosity*laplacian);
-        }
+        }});
     }
     public double divergence(int i,int j,int k){return(u.values[u.index(i+1,j,k)]-u.values[u.index(i,j,k)])/dx+(v.values[v.index(i,j+1,k)]-v.values[v.index(i,j,k)])/dy+(w.values[w.index(i,j,k+1)]-w.values[w.index(i,j,k)])/dz;}
     public void project(double dt){
         Arrays.fill(rhs,0);
         for(int id:active){int k=id/nxy,j=(id%nxy)/nx,i=id%nx;rhs[id]=-divergence(i,j,k)/dt;}
         solvePressure(rhs,pressure);
-        for(Face f:new Face[]{u,v,w})for(int k=0;k<f.sz;k++)for(int j=0;j<f.sy;j++)for(int i=0;i<f.sx;i++){
+        for(Face f:new Face[]{u,v,w})levels(f.sz,(first,last)->{for(int k=first;k<last;k++)for(int j=0;j<f.sy;j++)for(int i=0;i<f.sx;i++){
             int id=f.index(i,j,k);double gradient=0;
             if(f.type[id]==1){
                 if(f.component==0)gradient=(pressure[cell(i,j,k)]-pressure[cell(i-1,j,k)])/dx;
@@ -143,44 +195,101 @@ public final class MacSolver {
                 if(f.component==1)gradient=j==0?2*pressure[cell(i,0,k)]/dy:-2*pressure[cell(i,ny-1,k)]/dy;
             }
             f.values[id]-=dt*gradient;
-        }
+        }});
         // Do not reapply outlet extrapolation here: it would destroy D u = 0.
     }
     public void applyPressureOperator(double[] input,double[] output){
-        for(int id:active){double value=diagonal[id]*input[id];
-            if(xm[id]>=0)value-=cx*input[xm[id]];if(xp[id]>=0)value-=cx*input[xp[id]];
-            if(ym[id]>=0)value-=cy*input[ym[id]];if(yp[id]>=0)value-=cy*input[yp[id]];
-            if(zm[id]>=0)value-=cz*input[zm[id]];if(zp[id]>=0)value-=cz*input[zp[id]];
+        if(multigrid!=null){multigrid.multiply(input,output);return;}
+        GridThreads.ranges(active.length,262144,(first,last)->{for(int a=first;a<last;a++){int id=active[a];int mask=connectivity[id]&255;double value=diagonalByMask[mask]*input[id];
+            if((mask&1)!=0)value-=cx*input[id-1];if((mask&2)!=0)value-=cx*input[id+1];
+            if((mask&4)!=0)value-=cy*input[id-nx];if((mask&8)!=0)value-=cy*input[id+nx];
+            if((mask&16)!=0)value-=cz*input[id-nxy];if((mask&32)!=0)value-=cz*input[id+nxy];
             output[id]=value;
+        }});
+    }
+    double pressureDiagonal(int id){return diagonalByMask[connectivity[id]&255];}
+    private void precondition(double[] input,double[] output){
+        if(multigrid!=null){multigrid.apply(input,output);return;}
+        for(int id:active)output[id]=(input[id]+((connectivity[id]&16)!=0?cz*output[id-nxy]:0))*inverseLineDiagonal[id];
+        for(int a=active.length-1;a>=0;a--){int id=active[a];if((connectivity[id]&32)!=0)output[id]+=cz*inverseLineDiagonal[id]*output[id+nxy];}
+    }
+    /** Transport overwrites these entire buffers before their next use as velocities. */
+    private void bindPressureScratch(){
+        if(compactMemory){
+            residual=u.buffer;direction=v.buffer;preconditioned=w.buffer;product=preconditioned;
         }
     }
-    private void precondition(double[] input,double[] output){
-        for(int id:active)output[id]=(input[id]+(zm[id]>=0?cz*output[zm[id]]:0))*inverseLineDiagonal[id];
-        for(int a=active.length-1;a>=0;a--){int id=active[a];if(zp[id]>=0)output[id]+=cz*inverseLineDiagonal[id]*output[zp[id]];}
+    // Fixed partitions make reductions reproducible across worker counts.
+    // Accumulation order differs from the old single long sum by roundoff only.
+    private int reductionParts(){return active.length>=262144?64:1;}
+    private int partStart(int part,int parts){return(int)((long)active.length*part/parts);}
+    private static double total(double[] parts){double s=0;for(double p:parts)s+=p;return s;}
+    private double dot(double[] x,double[] y){
+        int parts=reductionParts();double[] sums=new double[parts];
+        GridThreads.ranges(parts,1,(first,last)->{for(int part=first;part<last;part++){
+            double sum=0;for(int a=partStart(part,parts),end=partStart(part+1,parts);a<end;a++){int id=active[a];sum+=x[id]*y[id];}
+            sums[part]=sum;
+        }});return total(sums);
+    }
+    private double setResidual(double[] b,double[] ax,double[] r){
+        int parts=reductionParts();double[] sums=new double[parts];
+        GridThreads.ranges(parts,1,(first,last)->{for(int part=first;part<last;part++){
+            double sum=0;for(int a=partStart(part,parts),end=partStart(part+1,parts);a<end;a++){int id=active[a];double q=b[id]-ax[id];r[id]=q;sum+=q*q;}
+            sums[part]=sum;
+        }});return total(sums);
+    }
+    private double startDirection(double[] r,double[] z,double[] p){
+        int parts=reductionParts();double[] sums=new double[parts];
+        GridThreads.ranges(parts,1,(first,last)->{for(int part=first;part<last;part++){
+            double sum=0;for(int a=partStart(part,parts),end=partStart(part+1,parts);a<end;a++){int id=active[a];p[id]=z[id];sum+=r[id]*z[id];}
+            sums[part]=sum;
+        }});return total(sums);
+    }
+    private double applyAndDot(double[] input,double[] output){
+        int parts=reductionParts();double[] sums=new double[parts];
+        GridThreads.ranges(parts,1,(first,last)->{for(int part=first;part<last;part++){
+            double sum=0;for(int a=partStart(part,parts),end=partStart(part+1,parts);a<end;a++){
+                int id=active[a],mask=connectivity[id]&255;double value=diagonalByMask[mask]*input[id];
+                if((mask&1)!=0)value-=cx*input[id-1];if((mask&2)!=0)value-=cx*input[id+1];
+                if((mask&4)!=0)value-=cy*input[id-nx];if((mask&8)!=0)value-=cy*input[id+nx];
+                if((mask&16)!=0)value-=cz*input[id-nxy];if((mask&32)!=0)value-=cz*input[id+nxy];
+                output[id]=value;sum+=input[id]*value;
+            }sums[part]=sum;
+        }});return total(sums);
+    }
+    private double updateSolutionResidual(double[] solution,double[] r,double[] p,double[] ap,double alpha){
+        int parts=reductionParts();double[] sums=new double[parts];
+        GridThreads.ranges(parts,1,(first,last)->{for(int part=first;part<last;part++){
+            double sum=0;for(int a=partStart(part,parts),end=partStart(part+1,parts);a<end;a++){
+                int id=active[a];solution[id]+=alpha*p[id];r[id]-=alpha*ap[id];sum+=r[id]*r[id];
+            }sums[part]=sum;
+        }});return total(sums);
     }
     /** PCG with a vertical-line block-Jacobi preconditioner. Fails instead of hiding non-convergence. */
     public void solvePressure(double[] b,double[] solution){
-        double b2=0;for(int id:active)b2+=b[id]*b[id];
+        if(exportOnly)throw new IllegalStateException("Solver working buffers were released for final export");
+        // advance() swaps velocity storage, so the scratch aliases must follow the new buffers.
+        bindPressureScratch();
+        double b2=dot(b,b);
         if(b2<1e-40){Arrays.fill(solution,0);lastPressureIterations=0;lastPressureResidual=0;return;}
-        applyPressureOperator(solution,product);double r2=0;
-        for(int id:active){residual[id]=b[id]-product[id];r2+=residual[id]*residual[id];}
+        applyPressureOperator(solution,product);double r2=setResidual(b,product,residual);
         double target=config.pressureTolerance*config.pressureTolerance*b2;
         lastPressureIterations=0;
         if(r2>target){
-            precondition(residual,preconditioned);double rz=0;
-            for(int id:active){direction[id]=preconditioned[id];rz+=residual[id]*preconditioned[id];}
+            precondition(residual,preconditioned);double rz=startDirection(residual,preconditioned,direction);
             for(int iteration=1;iteration<=config.pressureMaxIterations;iteration++){
-                applyPressureOperator(direction,product);double dAd=0;for(int id:active)dAd+=direction[id]*product[id];
+                double dAd=applyAndDot(direction,product);
                 if(!(dAd>0)||!Double.isFinite(dAd))throw new ArithmeticException("Pressure operator lost positive definiteness");
-                double alpha=rz/dAd;r2=0;
-                for(int id:active){solution[id]+=alpha*direction[id];residual[id]-=alpha*product[id];r2+=residual[id]*residual[id];}
+                double alpha=rz/dAd;r2=updateSolutionResidual(solution,residual,direction,product,alpha);
                 lastPressureIterations=iteration;if(r2<=target)break;
-                precondition(residual,preconditioned);double nextRz=0;for(int id:active)nextRz+=residual[id]*preconditioned[id];
-                double beta=nextRz/rz;for(int id:active)direction[id]=preconditioned[id]+beta*direction[id];rz=nextRz;
+                precondition(residual,preconditioned);double nextRz=dot(residual,preconditioned);
+                double beta=nextRz/rz;
+                GridThreads.ranges(active.length,262144,(first,last)->{for(int a=first;a<last;a++){int id=active[a];direction[id]=preconditioned[id]+beta*direction[id];}});
+                rz=nextRz;
             }
         }
         // Recompute true residual rather than relying only on recursive CG residual.
-        applyPressureOperator(solution,product);r2=0;for(int id:active){residual[id]=b[id]-product[id];r2+=residual[id]*residual[id];}
+        applyPressureOperator(solution,product);r2=setResidual(b,product,residual);
         lastPressureResidual=Math.sqrt(r2/b2);
         if(!Double.isFinite(lastPressureResidual)||lastPressureResidual>config.pressureTolerance*1.05)throw new ArithmeticException("Pressure solve did not converge: residual="+lastPressureResidual+", iterations="+lastPressureIterations);
     }
