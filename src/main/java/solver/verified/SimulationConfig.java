@@ -19,6 +19,9 @@ public final class SimulationConfig {
     public boolean freeSlipBottom=false;
     public String caseName="uslon-legacy45", terrainFile="data/uslon/verkhny_uslon_dem_129.csv";
     public String output="results/uslon-legacy45";
+    /** Optional external water classification, with its own raster dimensions. */
+    public String waterMaskFile="";
+    public int waterMaskNx=0, waterMaskNy=0;
 
     public static SimulationConfig load(Path path) throws IOException {
         Properties p=new Properties();
@@ -41,6 +44,9 @@ public final class SimulationConfig {
         c.renderResults=bool(p,"render_results",c.renderResults);
         c.caseName=p.getProperty("case_name",c.caseName); c.terrainFile=p.getProperty("terrain_csv",c.terrainFile);
         c.output=p.getProperty("output",c.output);
+        c.waterMaskFile=p.getProperty("water_mask_file",c.waterMaskFile).trim();
+        c.waterMaskNx=integer(p,"water_mask_nx",c.waterMaskNx);
+        c.waterMaskNy=integer(p,"water_mask_ny",c.waterMaskNy);
         c.validate(); return c;
     }
     private static double number(Properties p,String key,double fallback){return Double.parseDouble(p.getProperty(key,Double.toString(fallback)));}
@@ -53,7 +59,11 @@ public final class SimulationConfig {
     public double east(){double v=-speed*Math.sin(Math.toRadians(windFromDegrees));return Math.abs(v)<1e-12?0:v;}
     public double north(){double v=-speed*Math.cos(Math.toRadians(windFromDegrees));return Math.abs(v)<1e-12?0:v;}
     public void validate(){
-        if(nx<4||ny<4||nz<4||nx>256||ny>256||nz>256)throw new IllegalArgumentException("Grid dimensions must be 4..256");
+        GridResources.validateDimensions(nx,ny,nz);
+        if(waterMaskFile==null)throw new IllegalArgumentException("water_mask_file must not be null");
+        if(!waterMaskFile.isEmpty()&&(waterMaskNx<1||waterMaskNy<1
+                ||(long)waterMaskNx*waterMaskNy>GridResources.MAX_ARRAY_LENGTH))
+            throw new IllegalArgumentException("External water mask dimensions must be positive and fit one Java array");
         double[] finite={lengthX,lengthY,zMin,zMax,speed,windFromDegrees,viscosity,density,endTime,dtMax,cfl,pressureTolerance,sliceAgl};
         for(double value:finite)if(!Double.isFinite(value))throw new IllegalArgumentException("Non-finite configuration value");
         if(lengthX<=0||lengthY<=0||zMax<=zMin||speed<=0||viscosity<0||density<=0||endTime<=0||dtMax<=0||cfl<=0||cfl>0.8||pressureTolerance<=0||pressureTolerance>=0.01||sliceAgl<=0||maxSteps<=0||pressureMaxIterations<=0||outputEvery<=0)
@@ -63,3 +73,4 @@ public final class SimulationConfig {
         windFromDegrees=(windFromDegrees%360+360)%360;
     }
 }
+

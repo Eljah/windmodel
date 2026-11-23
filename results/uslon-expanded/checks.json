@@ -1,0 +1,163 @@
+{
+  "checked_at_utc": "2026-11-23T12:18:45.093239+00:00",
+  "requested_fine_atlas": {
+    "status": "not_computed",
+    "grid": [
+      1056,
+      1056,
+      72
+    ],
+    "domain_m": [
+      22000,
+      22000
+    ],
+    "horizontal_spacing_m": 20.833333333333332,
+    "directions": 24,
+    "end_time_s": 1800,
+    "reason": "Existing solver requires more heap than this host can safely provide; full-run time is also substantial"
+  },
+  "build": {
+    "command": "mvn package",
+    "result": "passed",
+    "java_source_target": 11,
+    "runtime_jdk": 21,
+    "existing_numerical_checks_passed": 7,
+    "resource_checks_passed": 5,
+    "batch_output_integrity_checks": "passed: closed run.log, changed mast-water.csv, missing summary.json"
+  },
+  "preflight_8g": {
+    "exit_code": 2,
+    "grid_allocated": false,
+    "required_heap_bytes": 14179069696,
+    "provided_heap_bytes": 8589934592
+  },
+  "completed_integration_check": {
+    "diagnostic_only": true,
+    "grid": [
+      132,
+      132,
+      72
+    ],
+    "wind_from_deg": 135,
+    "end_time_s": 30,
+    "completed_marker": true,
+    "summary": {
+      "case": "uslon-expanded-mast15-g132-from-135",
+      "time_s": 30.0,
+      "steps": 22,
+      "grid": [
+        132,
+        132,
+        72
+      ],
+      "wind_from_deg": 135.0,
+      "wind_speed_mps": 10.0,
+      "slice_agl_m": 15.0,
+      "slice_speed_min_mps": 0.263262751,
+      "slice_speed_p05_mps": 5.717956646,
+      "slice_speed_mean_mps": 8.786526187,
+      "slice_speed_p50_mps": 9.256143752,
+      "slice_speed_p95_mps": 10.042228881,
+      "slice_speed_max_mps": 11.120361695,
+      "slice_w_min_mps": -0.629913376,
+      "slice_w_max_mps": 1.028092438,
+      "divergence_rms_s1": 1.749760744252e-11,
+      "divergence_max_s1": 3.898459055574e-10,
+      "relative_net_flux": 3.063778376452e-10,
+      "pressure_relative_residual": 9.733274567057e-08,
+      "last_step_relative_change": 0.0009655428698327,
+      "wall_time_s": 231.678,
+      "forecast": false,
+      "stationarity_certified": false
+    },
+    "mast_summary": {
+      "mast_height_m": 15.0,
+      "water_level_m": 45.0,
+      "plane_z_m": 60.0,
+      "water_mask_max_terrain_m": 45.5,
+      "water_cells": 3371,
+      "horizontal_speed_min_mps": 5.042840866,
+      "horizontal_speed_mean_mps": 9.383171263,
+      "horizontal_speed_p05_mps": 8.659580898,
+      "horizontal_speed_p50_mps": 9.438861668,
+      "horizontal_speed_p95_mps": 9.977467293,
+      "horizontal_speed_max_mps": 10.291113385,
+      "vertical_speed_min_mps": -0.290841095,
+      "vertical_speed_max_mps": 0.433332887
+    },
+    "files_sha256": {
+      "case.properties": "da1b72a658e9cb1b535d55f1d164e135cdb3b13e45ae585ce594e680f6ced838",
+      "summary.json": "34c3593cbe02ccdec609576d15f96ebf84179f348165d043a0927d12ab1a1d69",
+      "mast-summary.json": "6010e04d18335db94822b760130d4c18d1d9001228a4489c2949cea9239fc274",
+      "diagnostics.csv": "99bca4a20c5b777ae64c3745bca997b4a75b4c48044a9194a9fc72846fca6093",
+      "mast-water.csv": "dbb2d809b23ea3b9a69f20c9296693cbde7891446e9548d366e8c64b1f1be724",
+      "metadata.properties": "e8764fdfba6d81e3f54f8dde543f518bc2c981b6425e49e42d326fc0331d3e23"
+    },
+    "manifest_repair": {
+      "recorded_utc": "2026-11-23T12:23:01.877775+00:00",
+      "run_directory": "results/uslon-expanded-mast15/g132-t30_0/d135",
+      "operation": "Refreshed only SHA256SUMS.txt after the completed child run.log was closed; solver not restarted and receipt/code_sha256 preserved.",
+      "before_manifest_sha256": "7a3b322f4746eb3fe71fb3f7a7a98bce25f5b509253899d9c7954c5def5a6594",
+      "after_manifest_sha256": "e8627f27354af6fb26ebaae22633b2ed87625857d209efc1e9a9ecd21af36137",
+      "before_manifest_mismatches": [
+        "run.log"
+      ],
+      "after_manifest_mismatches": [],
+      "manifest_entries": 12,
+      "added_to_manifest": [
+        "COMPLETED",
+        "expanded-batch.properties"
+      ],
+      "all_other_files_byte_identical": true,
+      "unchanged_file_count": 12,
+      "unchanged_csv_sha256": {
+        "diagnostics.csv": "99bca4a20c5b777ae64c3745bca997b4a75b4c48044a9194a9fc72846fca6093",
+        "mast-water.csv": "dbb2d809b23ea3b9a69f20c9296693cbde7891446e9548d366e8c64b1f1be724",
+        "section.csv": "14d4f7c3fc46cb833e9fc971b44f52e09047ad65f034fcef4b8a789279b1126b",
+        "slice.csv": "2397776c093f8af7b82c1a632ef855396a342dec1f2f5363a8c35a3c00e671f7",
+        "terrain.csv": "63cd7944e20e44c595841c5735f39a2af02cfc0ff3abe339717304ec16e9860b"
+      },
+      "receipt_sha256_unchanged": "08d9511fc135049d403b5901323a809ea1ecae720f0af110ad42b4b2a1b4709c",
+      "solver_restarted": false
+    }
+  },
+  "additional_integration_check": {
+    "grid": [
+      264,
+      264,
+      72
+    ],
+    "end_time_s": 15,
+    "status": "stopped_before_completion",
+    "completed_marker": false,
+    "reason": "Primary integration check completed; this optional longer diagnostic was not needed for the remaining validation"
+  },
+  "data_validation": "data/uslon-expanded/validation.json",
+  "coverage_image": {
+    "path": "results/uslon-expanded/coverage.png",
+    "contains_wind_results": false,
+    "sha256": "0c54255724ffad5fdc3ce3d25d520a793cee453b0cc9105e5506bb47ea6b28ea"
+  },
+  "renderer_check": {
+    "input": "results/uslon-expanded-mast15/g132-t30_0",
+    "direction_from_deg": 135,
+    "physical_time_s": 30,
+    "preview_only": true,
+    "png_decoded_and_visually_checked": true,
+    "size_px": [
+      2392,
+      2637
+    ],
+    "grid_spacing_m": 166.66666666666666,
+    "native_fine_grid_pixels_per_cell": 4,
+    "fine_grid_arrow_stride_cells": 2,
+    "fine_grid_arrow_spacing_m": 41.666666666666664,
+    "diagnostic_labels_verified": true
+  },
+  "host_observed": {
+    "mem_total_kib": 10206472,
+    "mem_available_kib": 9511064,
+    "swap_total_kib": 0
+  },
+  "full_run_timing": "not_measured; target-host full-grid benchmark required"
+}

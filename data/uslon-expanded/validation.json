@@ -1,0 +1,105 @@
+{
+  "csv_checks": [
+    {
+      "file": "verkhny_uslon_expanded_dem_133.csv",
+      "nodes": 17689,
+      "finite": true,
+      "complete_unique_ordered_grid": true,
+      "maximum_xy_error_m": 3.3651303965598345e-10,
+      "maximum_geographic_error_deg": 4.973799150320701e-13
+    },
+    {
+      "file": "verkhny_uslon_expanded_dem_265.csv",
+      "nodes": 70225,
+      "finite": true,
+      "complete_unique_ordered_grid": true,
+      "maximum_xy_error_m": 3.3651303965598345e-10,
+      "maximum_geographic_error_deg": 4.973799150320701e-13
+    },
+    {
+      "file": "verkhny_uslon_expanded_dem_1057.csv",
+      "nodes": 1117249,
+      "finite": true,
+      "complete_unique_ordered_grid": true,
+      "maximum_xy_error_m": 3.3651303965598345e-10,
+      "maximum_geographic_error_deg": 4.973799150320701e-13
+    }
+  ],
+  "water_mask_matches_landcover": true,
+  "water_surface_finite_on_water_nan_on_land": true,
+  "java_terrain_load": "passed: original Terrain.load accepted 1057x1057 CSV; bounds, centre, spacing checked",
+  "java_preparation_comparison": [
+    {
+      "file": "verkhny_uslon_expanded_dem_133.csv",
+      "identical_bytes": false,
+      "python_sha256": "e1c3a36b54d5c1fff7b8b1bd37c1257fb73d561910f41e3725c0c207e07e1a45",
+      "java_sha256": "6221841f6327e740a6c5243462027aa5ed8d2ac268e0da7de686eb5bdbef24e4",
+      "max_abs_difference_by_column": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        9.947598300641403e-13,
+        0.0,
+        0.0
+      ],
+      "different_rows": 133
+    },
+    {
+      "file": "verkhny_uslon_expanded_dem_265.csv",
+      "identical_bytes": false,
+      "python_sha256": "17197f74fd113a44ace8cda8f17bfbfcbbf9258f1764c63027df2223f99bda1f",
+      "java_sha256": "bceabf1b7444138e8a49f82f8a5cfe540bae0cdbe65f63acb0eedeb937e4cf0c",
+      "max_abs_difference_by_column": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        9.947598300641403e-13,
+        0.0,
+        0.0
+      ],
+      "different_rows": 265
+    },
+    {
+      "file": "verkhny_uslon_expanded_dem_1057.csv",
+      "identical_bytes": false,
+      "python_sha256": "e89cce592709d008e089c97c52da6c27967a1823ed2e5d3c3083e68f6c8b44d7",
+      "java_sha256": "8170355756e59bbeee9b109b625503dc2ca7d4a60e63fd4ef052e98e640d29ac",
+      "max_abs_difference_by_column": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0018652574217413e-12,
+        1.0018652574217413e-12,
+        0.0
+      ],
+      "different_rows": 8441
+    },
+    {
+      "file": "water_mask_1056.u8",
+      "identical_bytes": true,
+      "python_sha256": "8c9e41be88280335bcef1aab32b9d20b14f025ab717c3c771fcd6cda6aa7c234",
+      "java_sha256": "8c9e41be88280335bcef1aab32b9d20b14f025ab717c3c771fcd6cda6aa7c234"
+    },
+    {
+      "file": "landcover_1056.u8",
+      "identical_bytes": true,
+      "python_sha256": "15cb23528864a80f2611367f397a90a8902dcdc60219bdeca13b9fa6777c6375",
+      "java_sha256": "15cb23528864a80f2611367f397a90a8902dcdc60219bdeca13b9fa6777c6375"
+    },
+    {
+      "file": "elevation_nodes_1057.f32",
+      "identical_bytes": true,
+      "python_sha256": "bbdcda5590f8cf5bf7c0c1e2e92543e988322f15a25fa5706b4bb4d3fa6c7520",
+      "java_sha256": "bbdcda5590f8cf5bf7c0c1e2e92543e988322f15a25fa5706b4bb4d3fa6c7520"
+    },
+    {
+      "file": "elevation_centres_1056.f32",
+      "identical_bytes": true,
+      "python_sha256": "5838b48f686ca89645bb6ac8891655c3317d83bbbae64457c0905ea1ad6cb195",
+      "java_sha256": "5838b48f686ca89645bb6ac8891655c3317d83bbbae64457c0905ea1ad6cb195"
+    }
+  ]
+}

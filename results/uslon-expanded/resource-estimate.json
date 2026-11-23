@@ -1,0 +1,20 @@
+{
+  "grid": [1056, 1056, 72],
+  "cells": 80289792,
+  "horizontal_cells": 1115136,
+  "u_faces": 80365824,
+  "v_faces": 80365824,
+  "w_faces": 81404928,
+  "array_payload_upper_bound_bytes": 11592193536,
+  "array_allocation_upper_bound_bytes": 11592195200,
+  "primitive_array_count": 26,
+  "array_header_allowance_bytes": 64,
+  "heap_reserve_percent": 20,
+  "fixed_heap_reserve_bytes": 268435456,
+  "required_heap_bytes": 14179069696,
+  "jvm_max_heap_bytes": 8589934592,
+  "fits_current_heap": false,
+  "physical_ram_verified": false,
+  "grid_allocated": false,
+  "assumption": "Current double-precision MAC storage, all cells fluid; no simulation or terrain load is performed by this resource CLI"
+}

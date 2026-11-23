@@ -22,7 +22,9 @@ public final class MacSolver {
     public int step=0,lastPressureIterations=0;
 
     public MacSolver(SimulationConfig config,Terrain terrain){
-        config.validate(); this.config=config;this.terrain=terrain;
+        config.validate();
+        GridResources.requireHeap(config);
+        this.config=config;this.terrain=terrain;
         nx=config.nx;ny=config.ny;nz=config.nz;nxy=nx*ny;n=nxy*nz;
         dx=config.lengthX/nx;dy=config.lengthY/ny;dz=(config.zMax-config.zMin)/nz;
         cx=1/(dx*dx);cy=1/(dy*dy);cz=1/(dz*dz);uIn=config.east();vIn=config.north();
@@ -194,3 +196,4 @@ public final class MacSolver {
         return new double[]{Math.sqrt(d2/active.length),dmax,maxSpeed,.5*config.density*dx*dy*dz*energy,Math.abs(net)/Math.max(absoluteFlux*.5,1e-30)};
     }
 }
+

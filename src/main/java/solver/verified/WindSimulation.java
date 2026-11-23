@@ -87,7 +87,14 @@ public final class WindSimulation {
         if(!Double.isNaN(c.mastHeight)){
             set(p,"mast_height_m",c.mastHeight);set(p,"water_level_m",c.waterLevel);set(p,"mast_plane_z_m",c.waterLevel+c.mastHeight);
             set(p,"water_mask_max_terrain_m",c.waterMaskMaxTerrain);
-            p.setProperty("water_mask_method","Largest 4-connected component with DEM terrain height <= water_mask_max_terrain_m; approximate historic water extent, not a surveyed shoreline");
+            p.setProperty("water_mask_method",c.waterMaskFile.isEmpty()
+                ? "Largest 4-connected DEM-threshold component; approximate historic water extent"
+                : "Largest 4-connected intersection of WorldCover water and DEM terrain <= threshold; fixed Volga datum, Kaban lakes excluded");
+            if(!c.waterMaskFile.isEmpty()) {
+                p.setProperty("water_mask_file",c.waterMaskFile);
+                p.setProperty("water_mask_sha256",sha256(Paths.get(c.waterMaskFile)));
+                set(p,"water_mask_nx",c.waterMaskNx);set(p,"water_mask_ny",c.waterMaskNy);
+            }
             writeMastPlane(s,out);
         }
         try(BufferedWriter metadata=Files.newBufferedWriter(out.resolve("metadata.properties"),StandardCharsets.UTF_8)){p.store(metadata,"Windmodel reproducible physical and numerical parameters");}
@@ -122,14 +129,31 @@ public final class WindSimulation {
     }
     /** Excludes isolated low-DEM cells; this is an approximate water mask, not surveyed hydrography. */
     static boolean[] mastWaterMask(MacSolver s){
+        boolean[] eligible=new boolean[s.nxy];byte[] external=null;
+        if(!s.config.waterMaskFile.isEmpty()) {
+            try {external=Files.readAllBytes(Paths.get(s.config.waterMaskFile));}
+            catch(IOException e){throw new IllegalArgumentException("Cannot read explicit water mask",e);}
+            if(external.length!=(long)s.config.waterMaskNx*s.config.waterMaskNy)
+                throw new IllegalArgumentException("Water mask byte count does not match declared dimensions");
+            for(byte b:external)if(b!=0&&b!=1)throw new IllegalArgumentException("Expected binary 0/1 water mask");
+        }
+        for(int j=0;j<s.ny;j++)for(int i=0;i<s.nx;i++) {
+            boolean water=true;
+            if(external!=null) {
+                int mi=Math.min(s.config.waterMaskNx-1,(int)((i+.5)*s.config.waterMaskNx/s.nx));
+                int mj=Math.min(s.config.waterMaskNy-1,(int)((j+.5)*s.config.waterMaskNy/s.ny));
+                water=external[mj*s.config.waterMaskNx+mi]!=0;
+            }
+            eligible[j*s.nx+i]=water&&s.ground[j*s.nx+i]<=s.config.waterMaskMaxTerrain;
+        }
         boolean[] visited=new boolean[s.nxy],best=new boolean[s.nxy];int[] queue=new int[s.nxy];int largest=0;
         for(int seed=0;seed<s.nxy;seed++){
-            if(visited[seed]||s.ground[seed]>s.config.waterMaskMaxTerrain)continue;
+            if(visited[seed]||!eligible[seed])continue;
             int head=0,tail=0;queue[tail++]=seed;visited[seed]=true;
             while(head<tail){
                 int id=queue[head++],i=id%s.nx,j=id/s.nx;
                 int[] neighbors={i>0?id-1:-1,i+1<s.nx?id+1:-1,j>0?id-s.nx:-1,j+1<s.ny?id+s.nx:-1};
-                for(int q:neighbors)if(q>=0&&!visited[q]&&s.ground[q]<=s.config.waterMaskMaxTerrain){visited[q]=true;queue[tail++]=q;}
+                for(int q:neighbors)if(q>=0&&!visited[q]&&eligible[q]){visited[q]=true;queue[tail++]=q;}
             }
             if(tail>largest){Arrays.fill(best,false);for(int a=0;a<tail;a++)best[queue[a]]=true;largest=tail;}
         }
@@ -150,3 +174,4 @@ public final class WindSimulation {
     static String sha256(Path path)throws Exception{MessageDigest md=MessageDigest.getInstance("SHA-256");try(java.io.InputStream in=Files.newInputStream(path)){byte[] b=new byte[65536];int read;while((read=in.read(b))>=0)md.update(b,0,read);}StringBuilder out=new StringBuilder();for(byte b:md.digest())out.append(String.format("%02x",b&255));return out.toString();}
     private static void writeHashes(Path out)throws Exception{try(PrintWriter hashes=writer(out.resolve("SHA256SUMS.txt"));Stream<Path> paths=Files.list(out)){for(Path p:(Iterable<Path>)paths.sorted()::iterator)if(Files.isRegularFile(p)&&!p.getFileName().toString().equals("SHA256SUMS.txt"))hashes.println(sha256(p)+"  "+p.getFileName());}}
 }
+
