@@ -1,0 +1,48 @@
+{
+  "observed_utc": "2026-11-23T20:43:18.136007+00:00",
+  "batch": {
+    "status": "running",
+    "current_direction_deg": 0,
+    "completed_directions": 0,
+    "total_directions": 24,
+    "updated_utc": "2026-11-23T20:36:37.753024803Z"
+  },
+  "current_progress": {
+    "status": "running",
+    "updated_utc": "2026-11-23T20:42:50.215775021Z",
+    "direction_from_deg": 0.0,
+    "grid": [
+      1056,
+      1056,
+      72
+    ],
+    "step": 310,
+    "physical_time_s": 113.366824908,
+    "target_time_s": 1800.0,
+    "fraction_of_direction_time": 0.062981569394,
+    "last_dt_s": 0.366728236,
+    "last_cfl": 0.45,
+    "pressure_relative_residual": 4.789618866032e-08,
+    "wall_time_current_segment_s": 357.595,
+    "checkpoint_step": 300,
+    "checkpoint_time_s": 109.69696612204724
+  },
+  "full_atlas_complete": false,
+  "duplicate_batch_guard": {
+    "exit_code": 76,
+    "additional_solver_started": false
+  },
+  "production_jar_sha256": "fb09c1d5a0d2f0a3896ce9249156c2c6bfb2442ad91b1cc9c76b2951537753cd",
+  "durable_snapshot": {
+    "saved": true,
+    "parts": 11,
+    "verified_crc_and_sha256": true,
+    "step": 250,
+    "time_s": 91.2682619624481
+  },
+  "automatic_continuation": {
+    "enabled": true,
+    "frequency": "hourly",
+    "notify_when_full_atlas_ready": true
+  }
+}

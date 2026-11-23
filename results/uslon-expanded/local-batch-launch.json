@@ -1,5 +1,5 @@
 {
-  "status": "started",
+  "status": "interrupted_for_controlled_restart",
   "started_utc": "2026-11-23T19:57:22.872838+00:00",
   "command": [
     "java",
@@ -35,5 +35,9 @@
   "physical_end_time_s": 1800,
   "automatic_atlas_after_all_cases": true,
   "checkpoint_interval_steps": 250,
-  "first_checkpoint_step": 3
+  "first_checkpoint_step": 3,
+  "stopped_utc": "2026-11-23T20:34:16.306347+00:00",
+  "observed_exit_code": 130,
+  "saved_step": 250,
+  "saved_physical_time_s": 91.268261962
 }
