@@ -1,0 +1,33 @@
+{
+  "count": 2704,
+  "fine_case": "uslon-legacy45",
+  "coarse_case": "uslon-coarse",
+  "time_s": 1800.00000000,
+  "wind_speed_mps": 10.0000000000,
+  "wind_from_deg": 135.000000000,
+  "slice_agl_m": 50.0000000000,
+  "nu_m2ps": 0.450000000000,
+  "terrain_sha256": "76b9f180b7d65f369ceb42d13000d52f34b1057db68ef254779f26a4b81e4f74",
+  "grids": {
+    "fine": {"nx": 64, "ny": 64, "nz": 48, "dx_m": 156.250000000, "dy_m": 156.250000000, "dz_m": 15.0000000000},
+    "coarse": {"nx": 48, "ny": 48, "nz": 36, "dx_m": 208.333333333, "dy_m": 208.333333333, "dz_m": 20.0000000000}
+  },
+  "domain": {
+    "x_min_m": -5000.00000000, "x_max_m": 5000.00000000,
+    "y_min_m": -5000.00000000, "y_max_m": 5000.00000000,
+    "z_min_m": 0.00000000000, "z_max_m": 720.000000000,
+    "comparison_x_min_m": -4000.00000000, "comparison_x_max_m": 4000.00000000,
+    "comparison_y_min_m": -4000.00000000, "comparison_y_max_m": 4000.00000000,
+    "boundary_exclusion_m": 1000.00000000
+  },
+  "meanSpeedFine": 7.98899211352,
+  "meanSpeedCoarseInterpolated": 7.77286215040,
+  "speedRmsDifference_mps": 0.459288982654,
+  "speedMeanAbsDifference_mps": 0.339212803427,
+  "vectorRmsDifference_mps": 0.473936403337,
+  "wRmsDifference_mps": 0.0666447873922,
+  "speedRmsRelativeToInlet": 0.0459288982654,
+  "meanSpeedUnit": "m/s",
+  "convergence_certified": false,
+  "note": "Two-grid sensitivity estimate, NOT convergence certification. Equal physical time, inlet, AGL, terrain source, viscosity and domain were checked. Coarse scalar speed and each velocity component are interpolated separately with bilinear interpolation to fine-grid centres on the sampled AGL surface. RMS values are equally weighted over those centres. The boundary strip is excluded. A two-grid comparison does not establish asymptotic order, grid independence, stationarity, turbulence-model accuracy or agreement with observed weather."
+}

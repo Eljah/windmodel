@@ -39,3 +39,6 @@ build/
 
 # Reproducible numerical outputs are tracked; transient smoke checks are not.
 results/uslon-smoke/
+
+# Compressed, lossless full-volume exports are committed.
+results/**/volume.vtk
