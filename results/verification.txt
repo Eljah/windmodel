@@ -1,0 +1,12 @@
+Maven 3.9.11 / OpenJDK 21.0.13, source/target 11
+PASS random_projection: rms_before=2.87712020984 rms_after=2.54305479359e-11 reduction=8.83888961224e-12 identity_max=3.39506200930e-14 relative_flux=5.47627331284e-13 cg_iterations=80
+PASS uniform_flow: from_deg=135 east=-2.12132034356 north=2.12132034356 steps=10 max_error=0.00000000000 rms_divergence=0.00000000000 relative_flux=0.00000000000
+PASS uniform_flow: from_deg=225 east=2.12132034356 north=2.12132034356 steps=10 max_error=0.00000000000 rms_divergence=0.00000000000 relative_flux=0.00000000000
+PASS uniform_flow: from_deg=315 east=2.12132034356 north=-2.12132034356 steps=10 max_error=0.00000000000 rms_divergence=0.00000000000 relative_flux=0.00000000000
+PASS uniform_flow: from_deg=45 east=-2.12132034356 north=-2.12132034356 steps=10 max_error=0.00000000000 rms_divergence=0.00000000000 relative_flux=0.00000000000
+INFO mixed_boundary_poisson: nx=16 relative_l2_error=0.000803577679389 discrete_eigenmode_error=0.000803577679372 pressure_residual=7.13411320035e-14
+INFO mixed_boundary_poisson: nx=32 relative_l2_error=0.000200821809584 discrete_eigenmode_error=0.000200821809705 pressure_residual=3.73861960379e-13
+PASS poisson_second_order: nx_coarse=16 nx_fine=32 error_ratio=4.00144626249 order=2.00052153465
+PASS transverse_transport: time=0.0100000000000 rms_error=0.000405438405203 stationary_field_error=0.0222107607464 rms_divergence=6.72486986031e-15
+ALL CHECKS PASSED (7 numerical checks)
+[INFO] BUILD SUCCESS

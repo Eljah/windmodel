@@ -1,0 +1,131 @@
+{
+  "dataset": "Mapzen/Tilezen Terrain Tiles, Skadi (SRTM-derived at this location; not claimed byte-identical to original OpenTopoData srtm30m)",
+  "download_date": "2026-11-23",
+  "center_latitude_deg": 55.775824,
+  "center_longitude_deg": 48.96963,
+  "domain_width_m": 10000,
+  "domain_height_m": 10000,
+  "matrix_order": "rows y south to north; columns x west to east; elevation_m[y][x]",
+  "elevation_unit": "m",
+  "vertical_datum": "EGM96 geoid",
+  "horizontal_crs": "WGS84, EPSG:4326",
+  "local_coordinate_mapping": "latitude=lat0+y/meters_per_degree_latitude; longitude=lon0+x/meters_per_degree_longitude; WGS84 radii evaluated at center",
+  "meters_per_degree_latitude": 111337.74748993195,
+  "meters_per_degree_longitude": 62753.44690497903,
+  "bbox_deg": [
+    48.889953101811905,
+    55.73091560089257,
+    49.0493068981881,
+    55.82073239910743
+  ],
+  "resampling": "bilinear of original 1 arc-second grid nodes; no smoothing, no height normalization; void check on every stencil",
+  "input_resolution_arc_seconds": 1,
+  "source_ground_spacing_center_m": {
+    "north_south": 30.927152080536654,
+    "east_west": 17.43151302916084
+  },
+  "output_grids": [
+    {
+      "nodes": 65,
+      "spacing_m": 156.25,
+      "min_m": 45.0,
+      "max_m": 199.0,
+      "center_m": 138.53360000000885,
+      "csv": "verkhny_uslon_dem_65.csv",
+      "csv_sha256": "b0b840653cae4b7e56566da3dc59dcf9d86f157b1c1d5e6810d41ffa8f4b60ae",
+      "matrix": "verkhny_uslon_elevation_m_65.txt",
+      "matrix_sha256": "7677ddd83241052fda7fea280cd52147ad35f215f2e4a13ca1ec8a727a97d067",
+      "included_in_repository": {
+        "csv": false,
+        "matrix": false
+      }
+    },
+    {
+      "nodes": 129,
+      "spacing_m": 78.125,
+      "min_m": 45.0,
+      "max_m": 201.96627986696856,
+      "center_m": 138.53360000000885,
+      "csv": "verkhny_uslon_dem_129.csv",
+      "csv_sha256": "76b9f180b7d65f369ceb42d13000d52f34b1057db68ef254779f26a4b81e4f74",
+      "matrix": "verkhny_uslon_elevation_m_129.txt",
+      "matrix_sha256": "52206ee045ce93b36d596732fcb4c70d3b5cf6bc87fa8a2134fcf24e9ea8c37f",
+      "included_in_repository": {
+        "csv": true,
+        "matrix": false
+      }
+    }
+  ],
+  "attribution": "SRTM data courtesy of the U.S. Geological Survey. Mapzen / Tilezen Terrain Tiles.",
+  "license_note": "Underlying SRTM data described as public domain by Tilezen attribution; original U.S. government notice retained by referenced source. See attribution URL.",
+  "documentation_urls": [
+    "https://registry.opendata.aws/terrain-tiles/",
+    "https://github.com/tilezen/joerd/blob/master/docs/formats.md",
+    "https://github.com/tilezen/joerd/blob/master/docs/data-sources.md",
+    "https://github.com/tilezen/joerd/blob/master/docs/attribution.md"
+  ],
+  "tiles": [
+    {
+      "tile": "N55E048",
+      "url": "https://elevation-tiles-prod.s3.amazonaws.com/skadi/N55/N55E048.hgt.gz",
+      "bytes_gzip": 4654998,
+      "bytes_hgt": 25934402,
+      "sha256_gzip": "99fef2bf5d401fc0c549c7a1bfff63b3f6c14814b367139e887ce3298e2736a6",
+      "sha256_hgt": "d26faa596d0bf8682d1ee269c2f11b1baa6214d1e3808a69a2a1bed4ca6eed71",
+      "headers": {
+        "x-amz-request-id": "DFEVMBPRKA24VRM8",
+        "x-amz-id-2": "wSuhmkicEpLzB600dqPbecMnOwLWYd5eLJWNU2eQuf/LZ3ieZbh0x2vNqaUfaeiTRAEzgXcaVef9t4S8BvcixnauUl+rD1mc",
+        "content-length": "4654998",
+        "accept-ranges": "bytes",
+        "date": "Mon, 23 Nov 2026 07:23:56 GMT",
+        "server": "envoy",
+        "last-modified": "Thu, 28 Apr 2016 23:05:39 GMT",
+        "etag": "\"0e4566e4f03ee7f65964292c70ddc32d\"",
+        "x-amz-version-id": "null",
+        "content-type": "application/x-gzip",
+        "x-envoy-upstream-service-time": "406",
+        "connection": "close"
+      },
+      "included_in_repository": false
+    },
+    {
+      "tile": "N55E049",
+      "url": "https://elevation-tiles-prod.s3.amazonaws.com/skadi/N55/N55E049.hgt.gz",
+      "bytes_gzip": 3753196,
+      "bytes_hgt": 25934402,
+      "sha256_gzip": "516293b7b49124b3e1fc87c8b15a679411871ffc0eea5f315e6321be91926dff",
+      "sha256_hgt": "f0efcedb61193d319f3651dd1c59f338723b4c8c528bc66da179eb287f09ceb2",
+      "headers": {
+        "x-amz-request-id": "DFEKNNC70JXX8WRC",
+        "x-amz-id-2": "NiZ/73QlRGTMO/A/bZheLB7eLRxsskeVpsSpJ05xgk96stbzEnv8KqAqzwow70ahEjm9VBEdZpnPLF+kC75gC4s/jDh6kELZ",
+        "content-length": "3753196",
+        "accept-ranges": "bytes",
+        "date": "Mon, 23 Nov 2026 07:23:56 GMT",
+        "server": "envoy",
+        "last-modified": "Mon, 25 Apr 2016 10:44:36 GMT",
+        "etag": "\"281522bf08c464e300f99a719c65b3f3\"",
+        "x-amz-version-id": "null",
+        "content-type": "application/x-gzip",
+        "x-envoy-upstream-service-time": "350",
+        "connection": "close"
+      },
+      "included_in_repository": false
+    }
+  ],
+  "crosscheck": {
+    "source": "OpenTopoData public srtm30m API, same dataset used by original repository loader",
+    "sample_count": 25,
+    "point_selection": "5x5 equally spaced over the 10 km square, including center and corners",
+    "max_absolute_difference_m": 0.49516700000000213,
+    "all_samples_equal_after_rounding_to_integer_m": true,
+    "file": "crosscheck_opentopodata.json",
+    "raw_response_file": "opentopodata_25_samples.json"
+  },
+  "included_files": [
+    "verkhny_uslon_dem_129.csv",
+    "dem_provenance.json",
+    "crosscheck_opentopodata.json",
+    "opentopodata_25_samples.json",
+    "README.md"
+  ]
+}
