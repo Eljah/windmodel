@@ -1,0 +1,62 @@
+name: Expanded 132 east and south batch
+on:
+  push:
+    branches: [feat/uslon-tiles]
+    paths: ['.github/workflows/expanded-part.yml']
+permissions:
+  contents: read
+jobs:
+  solve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        direction: [105,120,150,165,180,195,210,225,240,255,270,285,300,315,330,345]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Restore pinned terrain and solve
+        env:
+          D: ${{ matrix.direction }}
+        run: |
+          mkdir -p data/uslon-expanded
+          for f in water_mask_1056.u8 verkhny_uslon_expanded_dem_133.csv;do gzip -dc atlas/$f.gz > data/uslon-expanded/$f;done
+          mvn -B -q package
+          THREADS=2 bash atlas/expanded.sh 132 "$D"
+          dest="archive/g132/d$D"
+          mkdir -p "$dest"
+          cd results/expanded-132/d"$D"
+          cp summary.json mast-summary.json diagnostics.csv case.properties metadata.properties NUMERICAL_SHA256SUMS.txt "$GITHUB_WORKSPACE/$dest/"
+          gzip -cn levels.bin > "$GITHUB_WORKSPACE/$dest/levels.bin.gz"
+          gzip -cn mast-water.csv > "$GITHUB_WORKSPACE/$dest/mast-water.csv.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wind-${{ matrix.direction }}
+          path: archive/
+          retention-days: 1
+          if-no-files-found: error
+  archive:
+    needs: solve
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wind-*
+          path: archive/
+          merge-multiple: true
+      - run: |
+          test "$(find archive -name levels.bin.gz | wc -l)" = 16
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f archive/g132
+          git commit -m 'Save sixteen completed 22 km scenarios, five AGL levels and Volga plane'
+          git push origin HEAD:refs/heads/expanded-132
