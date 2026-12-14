@@ -23,10 +23,24 @@ label{display:block;margin-bottom:8px}#opacity{width:100px}
 #coast{pointer-events:none}#plane>#dot{display:none}#map{max-height:100dvh}#scale{white-space:nowrap}
 #grid{color:#b4cbd0}footer{font-size:11px}
 @media(max-width:760px){#inlet{order:-3;margin:0 14px 8px}#inlet svg{width:48px;height:48px}#height{order:-2;margin:0 14px 8px}#map{order:-1}#toggle{order:0}#level{width:auto;margin-left:8px}#heading{margin:0}#north{font-size:12px}#scale{font-size:10px}output{font-size:11px}}
+
+#altitude{background:#1a3646;border-radius:8px;padding:11px;margin:0 0 10px}
+#altitude p,#coverage{font-size:12px;color:#d1e3e9;margin:5px 0}
+#altBar{display:flex;gap:7px;align-items:center}
+#altBar button{width:42px;background:#305568}
+#metres{width:65px;border:1px solid #63828e;background:#102533;color:#77e1c9;border-radius:6px;font:bold 19px Arial;padding:7px 3px;text-align:center}
+#elevation{max-width:none;width:100%;margin:10px 0 2px}
+#wind canvas{position:absolute;width:100%;height:100%}
+@media(max-width:760px){#altitude{order:-2;margin:0 14px 8px}#altBar{justify-content:center}}
 </style>
 <main><aside><small>ВЕРХНИЙ УСЛОН</small><h1>Ветер над Волгой</h1>
 <div id="inlet"><svg viewBox="0 0 64 64" role="img" aria-label="Куда дует входной ветер"><circle cx="32" cy="32" r="30" fill="#173746" stroke="#587986"/><path d="M32 3v5 M32 56v5 M3 32h5 M56 32h5" stroke="#b4cbd0" stroke-width="2"/><path id="incoming" d="M32 52V12 M22 23L32 12L42 23" fill="none" stroke="#ffcf69" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><div><small>ВХОДНОЙ ВЕТЕР</small><strong id="heading"></strong><span id="to"></span></div></div><nav aria-label="Откуда дует ветер"></nav>
-<label id="height">Срез <select id="level"><option value="0">Волга · 15 м над водой</option></select></label><label id="toggle"><input type="checkbox" id="only">Только стрелки</label><div id="speed"><label>Заливка <input id="opacity" type="range" min="0" max="100" value="95"></label>
+<label id="height">Срез <select id="level"><option value="0">Волга · 15 м над водой</option></select></label><section id="altitude" hidden>
+<div id="altBar"><button id="lower" aria-label="Ниже на 5 метров">−5</button><input type="number" id="metres" min="60" max="416" step="1" aria-label="Абсолютная высота в метрах"><span>м</span><button id="higher" aria-label="Выше на 5 метров">+5</button></div>
+<input type="range" id="elevation" min="60" max="416" step="1" aria-label="Высота плоскости">
+<div id="coverage"></div>
+<p>Интерполяция между уровнями 15–200 м над поверхностью. За этими пределами виден только рельеф.</p>
+</section><label id="toggle"><input type="checkbox" id="only">Только стрелки</label><div id="speed"><label>Заливка <input id="opacity" type="range" min="0" max="100" value="95"></label>
 <p><span id="speedLabel">Скорость над водой</span>, м/с</p><div id="legend"></div></div>
 <p>Стрелки показывают направление потока. Цвет сглажен. Нажмите на карту, чтобы узнать скорость в ячейке. ↑ и ↓ в подписи показывают вертикальное движение.</p>
 <p id="grid"></p>
@@ -39,10 +53,151 @@ const layers={},n=264,q=s=>document.querySelector(s),mapEl=q('#map'),out=q('outp
 let d=135,z=1,x=0,y=0,drag,point
 const km=22,heights=[15,30,50,100,200],wide=km===22
 const lat0=wide?55.73:55.775824,lon0=wide?49.045:48.96963,dy=wide?22000/111336.911763:.089816798,dx=wide?22000/62827.05341:.159353796
-const layerKey=()=> (q('#level').value==='0'?'':'h'+q('#level').value)+'d'+d
+const layerKey=()=> absolute()?'horizontal':(q('#level').value==='0'?'':'h'+q('#level').value)+'d'+d
 for(const h of heights)q('#level').add(new Option(h+' м над рельефом',h))
-if(wide)q('#level').value='15'
-q('#level').onchange=()=>{q('#speedLabel').textContent=q('#level').value==='0'?'Скорость над водой':'Горизонтальная скорость';display();select(d)}
+const absolute=()=>q('#level').value==='abs'
+const requested=Number(new URLSearchParams(location.search).get('z'))
+let altitude=requested>=60&&requested<=416?Math.round(requested):150
+let epoch=0,timer
+const cache=new Map(),pending=new Map()
+if(wide){
+ q('#level').add(new Option('Абсолютная высота · EGM96','abs'),0)
+ q('#level').value=requested>=60&&requested<=416?'abs':'15'
+}
+function altitudeUI(){
+ q('#altitude').hidden=!absolute()
+ q('#metres').value=q('#elevation').value=altitude
+ if(location.protocol.startsWith('http')){
+  const u=new URL(location.href)
+  if(absolute())u.searchParams.set('z',altitude)
+  else u.searchParams.delete('z')
+  history.replaceState(null,'',u)
+ }
+}
+function adjust(h){
+ altitude=Math.min(416,Math.max(60,Math.round(h)))
+ altitudeUI()
+ clearTimeout(timer)
+ timer=setTimeout(()=>select(d),60)
+}
+q('#metres').onchange=e=>adjust(+e.target.value||altitude)
+q('#elevation').oninput=e=>adjust(+e.target.value)
+q('#lower').onclick=()=>adjust(altitude-5)
+q('#higher').onclick=()=>adjust(altitude+5)
+altitudeUI()
+const embedded={}
+function decode(bytes,dir){
+ const v=new DataView(bytes),N=n*n
+ if(bytes.byteLength!==52+64*N||v.getUint32(0)!==0x574e4431||v.getInt32(4)!==n||v.getInt32(8)!==n||v.getInt32(12)!==5||v.getFloat64(16)!==dir||v.getFloat64(24)!==1800||heights.some((h,i)=>h!==v.getInt32(32+4*i)))throw Error('grid')
+ return {raw:true,ground:k=>v.getFloat32(52+4*k),component:(k,l,c)=>v.getFloat32(52+4*N+12*(l*N+k)+4*c)}
+}
+async function getProfile(dir){
+ if(cache.has(dir))return cache.get(dir)
+ if(pending.has(dir))return pending.get(dir)
+ const work=(async()=>{
+   try{
+     let body
+     if(embedded[dir])body=new Blob([Uint8Array.from(atob(embedded[dir]),c=>c.charCodeAt(0))]).stream()
+     else{
+       if(location.protocol==='file:')throw Error('local')
+       const res=await fetch('https://raw.githubusercontent.com/Eljah/windmodel/expanded-'+n+'/archive/g'+n+'/d'+String(dir).padStart(3,'0')+'/levels.bin.gz',{signal:AbortSignal.timeout(18000)})
+       if(!res.ok)throw Error('archive')
+       body=res.body
+     }
+     const bytes=await new Response(body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+     return decode(bytes,dir)
+   }catch{
+     const series=await Promise.all(heights.map(async h=>{
+       const key='h'+h+'d'+dir
+       if(!layers[key])await new Promise((resolve,reject)=>{
+         const s=document.createElement('script')
+         s.src=key+'.js?v=agl-22-'+n
+         s.onload=()=>{s.remove();resolve()};s.onerror=()=>{s.remove();reject(Error(key))}
+         document.body.append(s)
+       })
+       return layers[key].cells
+     }))
+     const cell=(k,l)=>cellAt(series[l],(n-1-Math.floor(k/n))*n+k%n)
+     return {raw:false,ground:k=>cell(k,0)[3],component:(k,l,c)=>{
+       const [speed,to,w]=cell(k,l),rad=to*Math.PI/180
+       return c===2?w:speed*(c===0?Math.sin(rad):Math.cos(rad))
+     }}
+   }
+ })()
+ pending.set(dir,work)
+ try{
+   const profile=await work
+   cache.set(dir,profile)
+   if(cache.size>3)cache.delete(cache.keys().next().value)
+   return profile
+ }finally{pending.delete(dir)}
+}
+function intersect(profile,Z){
+ const N=n*n,field=new Float32Array(4*N)
+ let count=0
+ for(let index=0;index<N;index++){
+  const k=(n-1-Math.floor(index/n))*n+index%n
+  const g=profile.ground(k),a=Z-g,p=index*4
+  field[p+3]=g
+  if(a<15||a>200){field[p]=NaN;continue}
+  let l=0
+  while(l<3&&a>heights[l+1])l++
+  const t=(a-heights[l])/(heights[l+1]-heights[l])
+  const component=c=>(1-t)*profile.component(k,l,c)+t*profile.component(k,l+1,c)
+  const u=component(0),v=component(1)
+  field[p]=Math.hypot(u,v)
+  field[p+1]=(Math.atan2(u,v)*180/Math.PI+360)%360
+  field[p+2]=component(2)
+  count++
+ }
+ const cells=i=>Number.isFinite(field[4*i])?[field[4*i],field[4*i+1],field[4*i+2],field[4*i+3]]:null
+ return {field,cells,count,Z,raw:profile.raw}
+}
+const ramp=[0x373368,0x345daa,0x208fb8,0x31c3b0,0xb2d86f,0xffcd55,0xf47746]
+function paint(slice){
+ const c=document.createElement('canvas'),size=1024
+ c.width=c.height=size
+ const ctx=c.getContext('2d'),pic=ctx.createImageData(size,size),b=pic.data,f=slice.field
+ for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+   const cx=(i+.5)*n/size,cy=(j+.5)*n/size,p=4*(j*size+i)
+   if(!Number.isFinite(f[4*(Math.floor(cy)*n+Math.floor(cx))]))continue
+   const ix=Math.floor(cx-.5),iy=Math.floor(cy-.5)
+   let w=0,s=0
+   for(let r=iy;r<=iy+1;r++)for(let a=ix;a<=ix+1;a++){
+    if(r<0||a<0||a>=n||r>=n)continue
+    const v=f[4*(r*n+a)]
+    if(!Number.isFinite(v))continue
+    const t=(1-Math.abs(cx-.5-a))*(1-Math.abs(cy-.5-r))
+    s+=v*t;w+=t
+   }
+   const v=Math.min(6,s/(2*w)),l=Math.min(5,Math.floor(v)),t=v-l
+   for(let m=0;m<3;m++){
+    const sh=16-8*m
+    b[p+m]=((ramp[l]>>sh)&255)*(1-t)+((ramp[l+1]>>sh)&255)*t
+   }
+   b[p+3]=255
+ }
+ ctx.putImageData(pic,0,0)
+ return c
+}
+async function horizontal(dir,serial){
+ const Z=altitude
+ q('#coverage').textContent='Загрузка профиля…'
+ try{
+   const profile=await getProfile(dir)
+   if(serial!==epoch||!absolute()||Z!==altitude)return
+   const slice=intersect(profile,Z)
+   layers.horizontal=slice
+   q('#wind').replaceChildren(paint(slice))
+   arrows(slice.cells)
+   q('#coverage').textContent='С данными '+(slice.count*100/(n*n)).toFixed(1).replace('.',',')+'% площади · '+(slice.raw?'исходные векторы':'округлённые данные карты')
+   read()
+ }catch(e){
+   if(serial===epoch)out.value=q('#coverage').textContent='Срез недоступен. Выберите направление ещё раз.'
+ }
+}
+
+q('#level').onchange=()=>{altitudeUI();q('#speedLabel').textContent=q('#level').value==='0'?'Скорость над водой':'Горизонтальная скорость';display();select(d)}
 q('#grid').innerHTML=km+' × '+km+' км · '+n+' × '+n+' × 72<br>Шаг '+(km*1000/n).toFixed(2).replace('.',',')+' м · 1800 с'
 q('#credits').textContent=wide?'Вода · © ESA WorldCover 2021 / Copernicus Sentinel 2021 · CC BY 4.0':'Верхний Услон'
 q('#scale').textContent=wide?'2 км':'1 км'
@@ -78,21 +233,26 @@ function render(key,id){
 }
 function read(){
  if(!point||!layers[layerKey()]){out.value='Верхний Услон  /  Волга';return}
- let [a,b]=point,c=cellAt(layers[layerKey()].cells,Math.floor(b*n)*n+Math.floor(a*n))
+ let [a,b]=point,idx=Math.floor(b*n)*n+Math.floor(a*n),c=cellAt(layers[layerKey()].cells,idx)
  let place=(lat0+(.5-b)*dy).toFixed(5)+'° N  '+(lon0+(a-.5)*dx).toFixed(5)+'° E'
- let info=c?c[0].toFixed(1).replace('.',',')+' м/с'+(c[0]<.2?'':' → '+c[1]+'°'):'вне водной маски'
- if(c&&c.length>2)info+=' · '+(c[2]===0?'↕':c[2]>0?'↑':'↓')+' '+Math.abs(c[2]).toFixed(2).replace('.',',')+' м/с · рельеф '+c[3]+' м'
+ let info=c?c[0].toFixed(1).replace('.',',')+' м/с'+(c[0]<.2?'':' → '+(Math.round(c[1])%360)+'°'):'вне водной маски'
+ if(c&&c.length>2)info+=' · '+(c[2]===0?'↕':c[2]>0?'↑':'↓')+' '+Math.abs(c[2]).toFixed(2).replace('.',',')+' м/с · рельеф '+Math.round(c[3])+' м'
+ if(absolute()){
+   const g=layers.horizontal.field[4*idx+3],a=layers.horizontal.Z-g
+   info=c?info+' · над поверхностью '+a.toFixed(1)+' м':(a<=0?'под поверхностью':a<15?'ниже первого уровня':'выше последнего уровня')+' · рельеф '+g.toFixed(1)+' м'
+ }
  out.value=place+' · '+info
  Object.assign(q('#dot').style,{display:'block',left:a*100+'%',top:b*100+'%',transform:'translate(-50%,-50%) scale('+1/z+')'})
 }
 function select(i){
+ epoch++;delete layers.horizontal
  d=(i+360)%360
  const to=(d+180)%360
  q('#incoming').setAttribute('transform','rotate('+to+' 32 32)')
  q('#to').textContent='На '+to+'° · 10 м/с'
  q('#heading').textContent='Ветер с '+d+'° · '+['С','ССВ','ССВ','СВ','ВСВ','ВСВ','В','ВЮВ','ВЮВ','ЮВ','ЮЮВ','ЮЮВ','Ю','ЮЮЗ','ЮЮЗ','ЮЗ','ЗЮЗ','ЗЮЗ','З','ЗСЗ','ЗСЗ','СЗ','ССЗ','ССЗ'][d/15]
  document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-pressed',j*15===d))
- q('#wind').replaceChildren();q('#arrows').replaceChildren();out.value='Загрузка…';render(layerKey(),'wind')
+ q('#wind').replaceChildren();q('#arrows').replaceChildren();out.value='Загрузка…';if(absolute())horizontal(d,epoch);else render(layerKey(),'wind')
 }
 for(let i=0;i<360;i+=15){let b=document.createElement('button');b.textContent=i+'°';b.onclick=()=>select(i);q('nav').append(b)}
 function move(){
