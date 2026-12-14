@@ -15,7 +15,11 @@ tmp=$(mktemp -d)
 trap 'rm -f "$tmp/index" "$tmp/index.lock"; rmdir "$tmp"' EXIT
 export GIT_INDEX_FILE="$tmp/index"
 git read-tree --empty
-for name in .nojekyll index.html base.js $(seq 0 15 345 | sed 's/^/d/;s/$/.js/'); do
+extra=()
+if [[ -f $dir/d000/levels.bin.gz || -f $dir/d000/levels.bin ]];then
+  for d in $(seq 0 15 345);do extra+=("h15d$d.js");done
+fi
+for name in .nojekyll index.html base.js $(seq 0 15 345 | sed 's/^/d/;s/$/.js/') "${extra[@]}"; do
   test -s "site/$name"
   blob=$(git hash-object -w "site/$name")
   git update-index --add --cacheinfo "100644,$blob,$name"
