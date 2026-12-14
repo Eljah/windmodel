@@ -120,13 +120,13 @@ jobs:
       - name: Check for horizontal slices in the source template
         id: viewer
         run: |
-          if ! grep -Fq 'id="altitude"' project/atlas/index.html; then
+          if ! grep -Fq 'id="mountLink"' project/atlas/index.html; then
             echo 'legacy=true' >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/checkout@v4
         if: steps.viewer.outputs.legacy == 'true'
         with:
-          ref: 90c34c797be295083d1be05d8c09e151e8560255
+          ref: 4cda951dd3ea1cdb1c87e96a7d63035f426b5e94
           path: viewer
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -141,6 +141,7 @@ jobs:
           bash atlas/prepare-site.sh "$N" "archive/g$N"
           grep -Fq "const layers={},n=$N," staged/site/index.html
           grep -Fq 'id="altitude"' staged/site/index.html
+          grep -Fq 'id="mountLink"' staged/site/index.html
           grep -Fq 'id="metres"' staged/site/index.html
           grep -Fq 'function intersect(' staged/site/index.html
           if [[ "$N" != 132 ]]; then
