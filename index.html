@@ -16,7 +16,7 @@
 <div id="zoom"><button aria-label="Уменьшить">−</button><button aria-label="Увеличить">+</button><button aria-label="Весь участок">1:1</button></div>
 <output>Загрузка…</output></section></main>
 <script>
-const layers={},n=48,q=s=>document.querySelector(s),mapEl=q('#map'),out=q('output')
+const layers={},n=64,q=s=>document.querySelector(s),mapEl=q('#map'),out=q('output')
 let d=135,z=1,x=0,y=0,drag,point
 q('#grid').innerHTML='Вход 10 м/с · Высота 15 м<br>10 × 10 км · '+n+' × '+n+' × 72<br>Шаг '+(10000/n).toFixed(2)+' м · 1800 с'
 q('#legend').innerHTML=['373368','345daa','208fb8','31c3b0','b2d86f','ffcd55','f47746'].map((c,i)=>'<span style="border-color:#'+c+'">'+2*i+(i==6?'+':'')+'</span>').join('')
