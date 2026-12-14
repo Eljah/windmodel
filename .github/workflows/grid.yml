@@ -1,0 +1,172 @@
+name: Calculate and publish a complete grid
+on:
+  workflow_call:
+    inputs:
+      n:
+        required: true
+        type: number
+      source:
+        required: true
+        type: string
+      previous:
+        required: true
+        type: number
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile once and verify the Java solver
+        run: |
+          for attempt in 1 2 3; do
+            if mvn -B -q package; then exit 0; fi
+            sleep 10
+          done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: code-${{ inputs.n }}
+          path: |
+            target/classes
+            cases/uslon-expanded-mast15/g1056/from-135.properties
+            atlas/*.sh
+            atlas/*.gz
+            atlas/DemCache.java
+          retention-days: 1
+  solve:
+    if: inputs.n != 132
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        direction: [0,15,30,45,60,75,90,105,120,135,150,165,180,195,210,225,240,255,270,285,300,315,330,345]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: code-${{ inputs.n }}
+      - name: Compute all five levels for this direction
+        env:
+          N: ${{ inputs.n }}
+          D: ${{ matrix.direction }}
+          THREADS: 4
+          HEAP: 5600m
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          bash atlas/restore.sh "$N"
+          bash atlas/expanded.sh "$N" "$D"
+          bash atlas/archive-case.sh "$N" "$D"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: field-${{ inputs.n }}-${{ matrix.direction }}
+          path: archive/
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
+  stage:
+    needs: [build, solve]
+    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.solve.result == 'success' || (inputs.n == 132 && needs.solve.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      N: ${{ inputs.n }}
+      PREVIOUS: ${{ inputs.previous }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source }}
+          path: project
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: pages
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/download-artifact@v4
+        if: inputs.n != 132
+        with:
+          pattern: field-${{ inputs.n }}-*
+          path: project/archive
+          merge-multiple: true
+      - uses: actions/checkout@v4
+        if: inputs.n == 132
+        with:
+          ref: expanded-132
+          path: first
+          persist-credentials: false
+          sparse-checkout: archive/g132
+      - if: inputs.n == 132
+        run: mv first/archive project/
+      - name: Verify all directions and stage precomputed tiles
+        working-directory: project
+        run: |
+          bash atlas/restore.sh "$N"
+          bash atlas/prepare-site.sh "$N" "archive/g$N"
+          if [[ "$N" != 132 ]]; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add -f "archive/g$N"
+            git commit -m "Archive 24 complete 22 km scenarios at grid $N"
+            git push origin "HEAD:refs/heads/expanded-$N"
+          fi
+      - name: Replace only the verified static site
+        working-directory: pages
+        run: |
+          grep -Fq "const layers={},n=$PREVIOUS," index.html
+          if [[ "$N" != 132 ]]; then grep -Fq 'const km=22,' index.html; fi
+          cp ../project/staged/site/* .
+          git add -f -- index.html base.js d*.js h*d*.js
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Publish 22 km grid $N with five height layers and the Volga mast plane"
+          git push origin HEAD:refs/heads/gh-pages
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          name: atlas-${{ inputs.n }}
+          path: project/staged/site
+  deploy:
+    needs: stage
+    if: ${{ !cancelled() && needs.stage.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: atlas-${{ inputs.n }}
+      - name: Verify the live page and one altitude layer
+        env:
+          N: ${{ inputs.n }}
+          URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          for attempt in {1..12}; do
+            if curl -fsSL "${URL%/}/?revision=$N-$GITHUB_RUN_ID-$attempt" | grep -F "const layers={},n=$N," && curl -fsSL "${URL%/}/h100d135.js?v=agl-22-$N" -o /tmp/layer.js && grep -qF "layers['h100d135']" /tmp/layer.js; then exit 0; fi
+            sleep 10
+          done
+          exit 1

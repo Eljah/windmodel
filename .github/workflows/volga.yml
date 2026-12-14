@@ -1,0 +1,61 @@
+name: Volga atlas refinement
+on:
+  push:
+    branches: [gh-pages]
+    paths: ['.github/workflows/volga.yml']
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: volga-atlas
+  cancel-in-progress: false
+jobs:
+  grid132:
+    uses: ./.github/workflows/grid.yml
+    with:
+      source: "92d73393c3dd5eaf82bce848b4243609643d748e"
+      previous: 64
+      n: 132
+  grid176:
+    needs: grid132
+    uses: ./.github/workflows/grid.yml
+    with:
+      source: "92d73393c3dd5eaf82bce848b4243609643d748e"
+      previous: 132
+      n: 176
+  grid220:
+    needs: grid176
+    uses: ./.github/workflows/grid.yml
+    with:
+      source: "92d73393c3dd5eaf82bce848b4243609643d748e"
+      previous: 176
+      n: 220
+  grid264:
+    needs: grid220
+    uses: ./.github/workflows/grid.yml
+    with:
+      source: "92d73393c3dd5eaf82bce848b4243609643d748e"
+      previous: 220
+      n: 264
+  grid352:
+    needs: grid264
+    uses: ./.github/workflows/grid.yml
+    with:
+      source: "92d73393c3dd5eaf82bce848b4243609643d748e"
+      previous: 264
+      n: 352
+  grid440:
+    needs: grid352
+    uses: ./.github/workflows/grid.yml
+    with:
+      source: "92d73393c3dd5eaf82bce848b4243609643d748e"
+      previous: 352
+      n: 440
+  grid528:
+    needs: grid440
+    uses: ./.github/workflows/grid.yml
+    with:
+      source: "92d73393c3dd5eaf82bce848b4243609643d748e"
+      previous: 440
+      n: 528
