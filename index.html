@@ -20,7 +20,7 @@ label{display:block;margin-bottom:8px}#opacity{width:100px}
 #to{font-size:14px;color:#d7e5ef}
 #level{background:#233f4c;color:white;border:1px solid #63828e;padding:9px 6px;border-radius:5px;width:100%;font:inherit}
 #height{margin:8px 0 12px}#level{margin-top:5px}#dot{position:absolute;border-radius:50%;width:12px;height:12px;transform:translate(-50%,-50%);box-shadow:0 0 0 2px #173442;border:2px solid white;pointer-events:none}
-#plane>#dot{display:none}#map{max-height:100dvh}#scale{white-space:nowrap}
+#coast{pointer-events:none}#plane>#dot{display:none}#map{max-height:100dvh}#scale{white-space:nowrap}
 #grid{color:#b4cbd0}footer{font-size:11px}
 @media(max-width:760px){#inlet{order:-3;margin:0 14px 8px}#inlet svg{width:48px;height:48px}#height{order:-2;margin:0 14px 8px}#map{order:-1}#toggle{order:0}#level{width:auto;margin-left:8px}#heading{margin:0}#north{font-size:12px}#scale{font-size:10px}output{font-size:11px}}
 </style>
@@ -31,26 +31,33 @@ label{display:block;margin-bottom:8px}#opacity{width:100px}
 <p>Стрелки показывают направление потока. Цвет сглажен. Нажмите на карту, чтобы узнать скорость в ячейке. ↑ и ↓ в подписи показывают вертикальное движение.</p>
 <p id="grid"></p>
 <footer>Условные сценарии, не прогноз. Берег по исторической модели высот. Север сверху.<br><br>SRTM · USGS / Mapzen / Tilezen<br><span id="credits"></span></footer></aside>
-<section id="map"><div id="plane"><div id="base"></div><div id="wind"></div><svg id="arrows" viewBox="0 0 1024 1024" aria-hidden="true"></svg><div id="dot"></div></div><div id="north">↑ С</div><div id="scale">1 км</div>
+<section id="map"><div id="plane"><div id="base"></div><div id="wind"></div><div id="coast"></div><svg id="arrows" viewBox="0 0 1024 1024" aria-hidden="true"></svg><div id="dot"></div></div><div id="north">↑ С</div><div id="scale">1 км</div>
 <div id="zoom"><button aria-label="Уменьшить">−</button><button aria-label="Увеличить">+</button><button aria-label="Весь участок">1:1</button></div>
 <output>Загрузка…</output></section></main>
 <script>
-const layers={},n=64,q=s=>document.querySelector(s),mapEl=q('#map'),out=q('output')
+const layers={},n=132,q=s=>document.querySelector(s),mapEl=q('#map'),out=q('output')
 let d=135,z=1,x=0,y=0,drag,point
-const km=10,heights=[15],wide=km===22
+const km=22,heights=[15,30,50,100,200],wide=km===22
 const lat0=wide?55.73:55.775824,lon0=wide?49.045:48.96963,dy=wide?22000/111336.911763:.089816798,dx=wide?22000/62827.05341:.159353796
 const layerKey=()=> (q('#level').value==='0'?'':'h'+q('#level').value)+'d'+d
 for(const h of heights)q('#level').add(new Option(h+' м над рельефом',h))
+if(wide)q('#level').value='15'
 q('#level').onchange=()=>{q('#speedLabel').textContent=q('#level').value==='0'?'Скорость над водой':'Горизонтальная скорость';display();select(d)}
 q('#grid').innerHTML=km+' × '+km+' км · '+n+' × '+n+' × 72<br>Шаг '+(km*1000/n).toFixed(2).replace('.',',')+' м · 1800 с'
 q('#credits').textContent=wide?'Вода · © ESA WorldCover 2021 / Copernicus Sentinel 2021 · CC BY 4.0':'Верхний Услон'
 q('#scale').textContent=wide?'2 км':'1 км'
 q('#legend').innerHTML=[0,2,4,6,8,10,'12+'].map(v=>'<span>'+v+'</span>').join('')
+function unpack(encoded){
+ const raw=atob(encoded),view=new DataView(Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer)
+ if(raw.length!==n*n*8)throw Error('Неполный срез')
+ return i=>[view.getUint16(i*8)/100,view.getUint16(i*8+2),view.getInt16(i*8+4)/100,view.getInt16(i*8+6)]
+}
+function cellAt(cells,i){return typeof cells==='function'?cells(i):cells[i]}
 function arrows(cells){
  const stride=Math.max(1,Math.round(n/32)),step=1024/n
  let paths=''
  for(let j=0;j<n;j+=stride)for(let i=0;i<n;i+=stride){
-   const c=cells[j*n+i]
+   const c=cellAt(cells,j*n+i)
    if(!c||c[0]<.2)continue
    paths+='<path transform="translate('+((i+.5)*step)+' '+((j+.5)*step)+') rotate('+c[1]+')" d="M0 8V-8 M-5 -3L0 -8L5 -3"/>'
  }
@@ -58,20 +65,20 @@ function arrows(cells){
 }
 function display(){
  const only=q('#only').checked
- q('#wind').style.opacity=only?0:q('#opacity').value/100*(q('#level').value==='0'?1:.69)
+ q('#wind').style.opacity=only?0:q('#opacity').value/100*(q('#level').value==='0'?1:.58)
  q('#opacity').disabled=only
  q('#speed').classList.toggle('off',only)
 }
 function render(key,id){
  const show=()=>{if(id=='wind'&&key!==layerKey())return
  q('#'+id).replaceChildren(...layers[key].tiles.map(t=>{let img=new Image();img.alt='';img.src=t;return img}))
- if(id=='wind'){arrows(layers[key].cells);read()}}
+ if(id==="base"&&layers.coast)render("coast","coast");if(id==="wind"){arrows(layers[key].cells);read()}}
  if(layers[key])return show()
- let s=document.createElement('script');s.src=key+'.js?v=agl-'+km+'-'+n;s.onload=show;s.onerror=()=>out.value='Ошибка загрузки '+key;document.body.append(s)
+ let s=document.createElement('script');s.src=key+'.js?v=agl-'+km+'-'+n;s.onload=()=>{show();s.remove()};s.onerror=()=>{if(id==='base'||key===layerKey())out.value='Ошибка загрузки '+key;s.remove()};document.body.append(s)
 }
 function read(){
  if(!point||!layers[layerKey()]){out.value='Верхний Услон  /  Волга';return}
- let [a,b]=point,c=layers[layerKey()].cells[Math.floor(b*n)*n+Math.floor(a*n)]
+ let [a,b]=point,c=cellAt(layers[layerKey()].cells,Math.floor(b*n)*n+Math.floor(a*n))
  let place=(lat0+(.5-b)*dy).toFixed(5)+'° N  '+(lon0+(a-.5)*dx).toFixed(5)+'° E'
  let info=c?c[0].toFixed(1).replace('.',',')+' м/с'+(c[0]<.2?'':' → '+c[1]+'°'):'вне водной маски'
  if(c&&c.length>2)info+=' · '+(c[2]===0?'↕':c[2]>0?'↑':'↓')+' '+Math.abs(c[2]).toFixed(2).replace('.',',')+' м/с · рельеф '+c[3]+' м'
@@ -101,5 +108,6 @@ mapEl.onpointerup=e=>{if(!drag)return;drag=null;let r=q('#plane').getBoundingCli
 mapEl.onpointercancel=()=>drag=null;window.onresize=move
 q('#opacity').oninput=q('#only').onchange=display;display()
 window.onkeydown=e=>{if(!['INPUT','SELECT'].includes(e.target.tagName)&&['ArrowLeft','ArrowRight'].includes(e.key))select(d+(e.key=='ArrowLeft'?-15:15))}
+if(wide)q('#speedLabel').textContent='Горизонтальная скорость'
 move();render('base','base');select(135)
 </script></html>
