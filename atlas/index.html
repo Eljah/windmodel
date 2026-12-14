@@ -4,39 +4,64 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#102533;color:#f2f5ee;font:15px/1.45 system-ui}main{display:grid;grid-template-columns:310px minmax(0,1fr);max-width:1320px;margin:auto}aside{padding:32px 24px}h1{font-size:34px;line-height:1.05;letter-spacing:-1px;margin:10px 0 26px}small,label,footer{color:#b4cbd0}small{letter-spacing:2px;font-weight:bold}strong{font-size:30px;display:block;color:#77e1c9}button{background:#233f4c;color:white;border:none;border-radius:6px;padding:9px 0;font:inherit;cursor:pointer}button:hover{background:#396476}button[aria-pressed=true]{background:#77e1c9;color:#112c3a;font-weight:bold}nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:12px 0 20px}#map{position:relative;width:min(100%,100dvh);aspect-ratio:1;align-self:center;justify-self:center;overflow:hidden;background:#173442;touch-action:none;cursor:crosshair}#plane,#plane>div{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;transform-origin:0 0}img{display:block;width:100%;height:100%;pointer-events:none}#zoom{position:absolute;top:12px;right:12px;display:flex;gap:4px}#zoom button{width:42px;font-weight:bold}output,#scale,#north{position:absolute;background:#102533e8;padding:6px 10px;border-radius:5px;pointer-events:none}output{bottom:12px;left:12px;max-width:94%;font-size:13px}#scale{top:56px;left:12px;width:10%;border-bottom:3px solid white;text-align:center;font-size:12px;padding:2px 0}#north{left:12px;top:12px}#legend{display:flex;margin:10px 0 18px}#legend span{flex:1;border-top:10px solid;font-size:12px;padding-top:4px}input{accent-color:#77e1c9;vertical-align:middle;max-width:46%}footer{font-size:12px;margin-top:18px}p{margin:13px 0}
 @media(max-width:760px){main{display:flex;flex-direction:column}aside{display:contents}h1{font-size:23px;margin:10px 14px;order:-4}small{display:none}#map{order:-2}strong{font-size:21px;order:-3;margin:0 14px 10px}nav{grid-template-columns:repeat(6,1fr);margin:10px 14px}label,p,footer,#legend{margin:5px 14px}button{padding:7px 0}}
+
+body{font-family:Arial,sans-serif}strong{font-size:24px}h1{font-size:29px}#map{align-self:start;position:sticky;top:0}aside{padding:22px 18px}nav{margin:10px 0 14px}p{margin:10px 0}footer{margin-top:12px}
+#arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#legend{justify-content:space-between;padding-top:13px;background:linear-gradient(90deg,#373368,#345daa,#208fb8,#31c3b0,#b2d86f,#ffcd55,#f47746) top/100% 9px no-repeat}
+#legend span{border:none;flex:initial}
+label{display:block;margin-bottom:8px}#opacity{width:100px}
+#only{margin:0 7px 0 0}
+#speed.off{opacity:.45}#speed p{margin-bottom:5px}
+@media(max-width:760px){#map{position:relative;align-self:center}#speed{padding:0 14px}#speed p,#speed div,#speed label{margin:5px 0}#toggle{order:-1;margin-top:12px}}
 </style>
 <main><aside><small>ВЕРХНИЙ УСЛОН</small><h1>Ветер над Волгой</h1>
 <strong id="heading"></strong><nav aria-label="Откуда дует ветер"></nav>
-<label>Слой ветра <input id="opacity" type="range" min="0" max="100" value="95"></label>
-<p>Скорость над водой, м/с</p><div id="legend"></div>
-<p>Стрелки показывают, куда движется воздух. Нажмите на воду для показаний в ячейке.</p>
+<label id="toggle"><input type="checkbox" id="only">Только стрелки</label><div id="speed"><label>Заливка <input id="opacity" type="range" min="0" max="100" value="95"></label>
+<p>Скорость над водой, м/с</p><div id="legend"></div></div>
+<p>Стрелки показывают направление потока. Цвет сглажен. Нажмите на воду, чтобы узнать скорость в расчётной ячейке.</p>
 <p id="grid"></p>
 <footer>Условные сценарии, не прогноз. Берег по исторической модели высот. Север сверху.<br><br>SRTM · USGS / Mapzen / Tilezen<br>Верхний Услон · 55,775824° с. ш. · 48,969630° в. д.</footer></aside>
-<section id="map"><div id="plane"><div id="base"></div><div id="wind"></div></div><div id="north">↑ С</div><div id="scale">1 км</div>
+<section id="map"><div id="plane"><div id="base"></div><div id="wind"></div><svg id="arrows" viewBox="0 0 1024 1024" aria-hidden="true"></svg></div><div id="north">↑ С</div><div id="scale">1 км</div>
 <div id="zoom"><button aria-label="Уменьшить">−</button><button aria-label="Увеличить">+</button><button aria-label="Весь участок">1:1</button></div>
 <output>Загрузка…</output></section></main>
 <script>
 const layers={},n=@GRID@,q=s=>document.querySelector(s),mapEl=q('#map'),out=q('output')
 let d=135,z=1,x=0,y=0,drag,point
 q('#grid').innerHTML='Вход 10 м/с · Высота 15 м<br>10 × 10 км · '+n+' × '+n+' × 72<br>Шаг '+(10000/n).toFixed(2)+' м · 1800 с'
-q('#legend').innerHTML=['373368','345daa','208fb8','31c3b0','b2d86f','ffcd55','f47746'].map((c,i)=>'<span style="border-color:#'+c+'">'+2*i+(i==6?'+':'')+'</span>').join('')
+q('#legend').innerHTML=[0,2,4,6,8,10,'12+'].map(v=>'<span>'+v+'</span>').join('')
+function arrows(cells){
+ const stride=Math.max(1,Math.round(n/32)),step=1024/n
+ let paths=''
+ for(let j=0;j<n;j+=stride)for(let i=0;i<n;i+=stride){
+   const c=cells[j*n+i]
+   if(!c||c[0]<.2)continue
+   paths+='<path transform="translate('+((i+.5)*step)+' '+((j+.5)*step)+') rotate('+c[1]+')" d="M0 8V-8 M-5 -3L0 -8L5 -3"/>'
+ }
+ q('#arrows').innerHTML='<g fill="none" stroke-linecap="round" stroke-linejoin="round"><g id="shafts" stroke="#fff" stroke-opacity=".58" stroke-width="4">'+paths+'</g><g stroke="#09273e" stroke-width="2.2">'+paths+'</g></g>'
+}
+function display(){
+ const only=q('#only').checked
+ q('#wind').style.opacity=only?0:q('#opacity').value/100
+ q('#opacity').disabled=only
+ q('#speed').classList.toggle('off',only)
+}
 function render(key,id){
  const show=()=>{if(id=='wind'&&key!='d'+d)return
  q('#'+id).replaceChildren(...layers[key].tiles.map(t=>{let img=new Image();img.alt='';img.src=t;return img}))
- if(id=='wind')read()}
+ if(id=='wind'){arrows(layers[key].cells);read()}}
  if(layers[key])return show()
- let s=document.createElement('script');s.src=key+'.js';s.onload=show;s.onerror=()=>out.value='Ошибка загрузки '+key;document.body.append(s)
+ let s=document.createElement('script');s.src=key+'.js?v=smooth-'+n;s.onload=show;s.onerror=()=>out.value='Ошибка загрузки '+key;document.body.append(s)
 }
 function read(){
  if(!point||!layers['d'+d]){out.value='Верхний Услон  /  Волга';return}
  let [a,b]=point,c=layers['d'+d].cells[Math.floor(b*n)*n+Math.floor(a*n)]
- out.value=(55.775824+(.5-b)*.089816798).toFixed(5)+'° N  '+(48.96963+(a-.5)*.159353796).toFixed(5)+'° E  ·  '+(c?c[0]+' м/с'+(c[0]<.2?'':' → '+c[1]+'°'):'вне водной маски')
+ out.value=(55.775824+(.5-b)*.089816798).toFixed(5)+'° N  '+(48.96963+(a-.5)*.159353796).toFixed(5)+'° E  ·  '+(c?c[0].toFixed(1).replace('.',',')+' м/с'+(c[0]<.2?'':' → '+c[1]+'°'):'вне водной маски')
 }
 function select(i){
  d=(i+360)%360
  q('#heading').textContent='Ветер с '+d+'° · '+['С','ССВ','ССВ','СВ','ВСВ','ВСВ','В','ВЮВ','ВЮВ','ЮВ','ЮЮВ','ЮЮВ','Ю','ЮЮЗ','ЮЮЗ','ЮЗ','ЗЮЗ','ЗЮЗ','З','ЗСЗ','ЗСЗ','СЗ','ССЗ','ССЗ'][d/15]
  document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-pressed',j*15===d))
- q('#wind').replaceChildren();out.value='Загрузка…';render('d'+d,'wind')
+ q('#wind').replaceChildren();q('#arrows').replaceChildren();out.value='Загрузка…';render('d'+d,'wind')
 }
 for(let i=0;i<360;i+=15){let b=document.createElement('button');b.textContent=i+'°';b.onclick=()=>select(i);q('nav').append(b)}
 function move(){
@@ -50,8 +75,7 @@ mapEl.onpointerdown=e=>{if(e.target.closest('button'))return;mapEl.setPointerCap
 mapEl.onpointermove=e=>{if(drag){x=drag[2]+e.clientX-drag[0];y=drag[3]+e.clientY-drag[1];move()}}
 mapEl.onpointerup=e=>{if(!drag)return;drag=null;let r=q('#plane').getBoundingClientRect();point=[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];read()}
 mapEl.onpointercancel=()=>drag=null;window.onresize=move
-q('#opacity').oninput=e=>q('#wind').style.opacity=e.target.value/100
-q('#wind').style.opacity=.95
+q('#opacity').oninput=q('#only').onchange=display;display()
 window.onkeydown=e=>{if(e.target.tagName!='INPUT'&&['ArrowLeft','ArrowRight'].includes(e.key))select(d+(e.key=='ArrowLeft'?-15:15))}
 render('base','base');select(135)
 </script></html>

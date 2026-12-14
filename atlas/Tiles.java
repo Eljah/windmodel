@@ -31,6 +31,42 @@ public class Tiles {
         }
         Files.writeString(site.resolve(name+".js"),"layers['"+name+"']={tiles:"+tiles+",cells:"+data+"};\n");
     }
+    static final float[] shore=new float[SIZE*SIZE];
+    static double mix(double a,double b,double t){return a+(b-a)*t;}
+    static double fade(double t){
+        t=Math.max(0,Math.min(1,t));
+        return t*t*(3-2*t);
+    }
+    static int color(double speed){
+        double v=Math.min(6,speed/2);
+        int i=Math.min(5,(int)v),rgb=0;
+        for(int shift=0;shift<=16;shift+=8){
+            int a=palette[i]>>shift&255,b=palette[i+1]>>shift&255;
+            rgb|=(int)Math.round(mix(a,b,v-i))<<shift;
+        }
+        return rgb;
+    }
+    // Renormalize water weights, so missing land samples never act as zero speed.
+    static void smooth(BufferedImage img,double[] speeds,int n){
+        for(int j=0;j<SIZE;j++)for(int i=0;i<SIZE;i++){
+            if(shore[j*SIZE+i]==0)continue;
+            double x=(i+.5)*n/SIZE-.5,y=(j+.5)*n/SIZE-.5;
+            int ix=(int)Math.floor(x),iy=(int)Math.floor(y);
+            double sum=0,w=0;
+            for(int dy=0;dy<2;dy++)for(int dx=0;dx<2;dx++){
+                int a=Math.max(0,Math.min(n-1,ix+dx)),b=Math.max(0,Math.min(n-1,iy+dy));
+                double speed=speeds[a+b*n];
+                if(!Double.isFinite(speed))continue;
+                double weight=(1-Math.abs(x-ix-dx))*(1-Math.abs(y-iy-dy));
+                sum+=weight*speed;
+                w+=weight;
+            }
+            if(w>0){
+                int alpha=(int)Math.round(255*shore[j*SIZE+i]*fade(w/.45));
+                if(alpha>0)img.setRGB(i,j,(alpha<<24)|color(sum/w));
+            }
+        }
+    }
     static void relief() throws Exception {
         FloatBuffer dem=ByteBuffer.wrap(Files.readAllBytes(Path.of("data/uslon-expanded/elevation_nodes_1057.f32")))
             .order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer();
@@ -38,10 +74,12 @@ public class Tiles {
         for(int j=0;j<SIZE;j++) for(int i=0;i<SIZE;i++){
             double lat=55.775824+(.5-(j+.5)/SIZE)*.089816798;
             double lon=48.969630+((i+.5)/SIZE-.5)*.159353796;
-            int x=(int)Math.round(528+(lon-49.045)*62827.05341*.048);
-            int y=(int)Math.round(528+(lat-55.730)*111336.91176*.048);
-            int k=x+y*1057;
-            double z=dem.get(k),light=(dem.get(k+1)-dem.get(k-1)-dem.get(k+1057)+dem.get(k-1057))*3.5;
+            double u=528+(lon-49.045)*62827.05341*.048,v=528+(lat-55.730)*111336.91176*.048;
+            int x=(int)u,y=(int)v,k=x+y*1057;
+            double z=mix(mix(dem.get(k),dem.get(k+1),u-x),
+                         mix(dem.get(k+1057),dem.get(k+1058),u-x),v-y);
+            shore[j*SIZE+i]=(float)fade((46.15-z)/1.3);
+            double light=(dem.get(k+1)-dem.get(k-1)-dem.get(k+1057)+dem.get(k-1057))*3.5;
             int tint=(int)Math.round(Math.max(-85,Math.min(34,light)));
             int h=(int)Math.min(42,Math.max(0,(z-45)*.28));
             img.setRGB(i,j,z<=45.5?0xafd2dc:new Color(175+h+tint,194+h/3+tint,156+h/3+tint).getRGB());
@@ -55,8 +93,8 @@ public class Tiles {
             Math.abs(value(json,"relative_net_flux"))<1e-6 && value(json,"divergence_rms_s1")<1e-7 &&
             json.replaceAll("\\s","").contains("\"grid\":["+n+","+n+",72]"),dir.toString());
         BufferedImage img=new BufferedImage(SIZE,SIZE,BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g=img.createGraphics();
-        double step=(double)SIZE/n;
+        double[] speeds=new double[n*n];
+        Arrays.fill(speeds,Double.NaN);
         String[] cells=new String[n*n];
         double[] bearing=new double[n*n];
         int water=0;
@@ -75,27 +113,11 @@ public class Tiles {
                 water++;
                 bearing[k]=Math.atan2(-v,u);
                 cells[k]=String.format(Locale.ROOT,"[%.2f,%d]",s,Math.round((Math.toDegrees(bearing[k])+450)%360)%360);
-                g.setColor(new Color(palette[Math.min(6,(int)(s/2))]));
-                int left=(int)Math.round(x*step),top=(int)Math.round(y*step);
-                g.fillRect(left,top,(int)Math.round((x+1)*step)-left,(int)Math.round((y+1)*step)-top);
+                speeds[k]=s;
             }
         }
         check(water>0&&!Arrays.asList(cells).contains(null),"incomplete");
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setStroke(new BasicStroke(1.9f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-        int stride=Math.max(1,n/32);
-        for(int y=0;y<n;y+=stride) for(int x=0;x<n;x+=stride){
-            int k=y*n+x;
-            if(cells[k].equals("null"))continue;
-            var original=g.getTransform();
-            g.translate((x+.5)*step,(y+.5)*step);
-            g.rotate(bearing[k]);
-            g.setColor(new Color(10,32,51));
-            if(cells[k].matches("\\[0\\.[01].*"))g.fillOval(-2,-2,4,4);
-            else {g.drawLine(-7,0,7,0);g.drawLine(2,-4,7,0);g.drawLine(2,4,7,0);}
-            g.setTransform(original);
-        }
-        g.dispose();
+        smooth(img,speeds,n);
         save("d"+angle,img,"["+String.join(",",cells)+"]");
         System.out.println(angle+" "+water);
     }
