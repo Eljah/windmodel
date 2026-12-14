@@ -1,0 +1,5 @@
+Exception in thread "main" java.lang.IllegalStateException: Grid 924 x 924 x 72 (compact_memory=true, multigrid=true) needs at least 6.551 GiB JVM heap (7034059072 bytes, including 20% and 256 MiB reserve); this JVM permits 6.445 GiB. No solver grid was allocated. Use a host with enough physical RAM and a larger -Xmx. This preflight does not certify physical RAM availability or run time.
+	at solver.verified.GridResources.requireHeap(GridResources.java:119)
+	at solver.verified.MacSolver.<init>(MacSolver.java:36)
+	at solver.verified.WindSimulation.run(WindSimulation.java:46)
+	at solver.verified.WindSimulation.main(WindSimulation.java:35)
