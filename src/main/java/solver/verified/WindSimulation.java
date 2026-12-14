@@ -116,7 +116,7 @@ public final class WindSimulation {
     }
     private static void writeNumericalManifest(Path out)throws Exception{
         StringBuilder text=new StringBuilder();
-        String[] names={"case.properties","metadata.properties","diagnostics.csv","summary.json","terrain.csv","slice.csv","section.csv","mast-water.csv","mast-summary.json","expanded-batch.properties"};
+        String[] names={"case.properties","metadata.properties","diagnostics.csv","summary.json","terrain.csv","slice.csv","section.csv","mast-water.csv","mast-summary.json","expanded-batch.properties","levels.bin"};
         for(String name:names){Path file=out.resolve(name);if(Files.isRegularFile(file))text.append(sha256(file)).append("  ").append(name).append('\n');}
         atomicText(out.resolve("NUMERICAL_SHA256SUMS.txt"),text.toString());
     }
@@ -191,9 +191,31 @@ public final class WindSimulation {
         try(PrintWriter outJson=writer(out.resolve("summary.json"))){
             outJson.printf(Locale.ROOT,"{\n  \"case\": \"%s\",\n  \"time_s\": %.9f,\n  \"steps\": %d,\n  \"grid\": [%d,%d,%d],\n  \"wind_from_deg\": %.9f,\n  \"wind_speed_mps\": %.9f,\n  \"slice_agl_m\": %.9f,\n  \"slice_speed_min_mps\": %.9f,\n  \"slice_speed_p05_mps\": %.9f,\n  \"slice_speed_mean_mps\": %.9f,\n  \"slice_speed_p50_mps\": %.9f,\n  \"slice_speed_p95_mps\": %.9f,\n  \"slice_speed_max_mps\": %.9f,\n  \"slice_w_min_mps\": %.9f,\n  \"slice_w_max_mps\": %.9f,\n  \"divergence_rms_s1\": %.12e,\n  \"divergence_max_s1\": %.12e,\n  \"relative_net_flux\": %.12e,\n  \"pressure_relative_residual\": %.12e,\n  \"last_step_relative_change\": %s,\n  \"wall_time_s\": %.3f,\n  \"forecast\": false,\n  \"stationarity_certified\": false\n}\n",c.caseName,s.time,s.step,s.nx,s.ny,s.nz,c.windFromDegrees,c.speed,c.sliceAgl,speeds[0],quantile(speeds,.05),mean,quantile(speeds,.5),quantile(speeds,.95),speeds[speeds.length-1],vertical[0],vertical[vertical.length-1],d[0],d[1],d[4],s.lastPressureResidual,Double.isFinite(s.lastChange)?String.format(Locale.ROOT,"%.12e",s.lastChange):"null",elapsed);
         }
+        if(Boolean.getBoolean("wind.levels"))writeLevels(s,out);
         if(c.exportVolume)writeVtk(s,out.resolve("volume.vtk"));
     }
     /** Fixed altitude over the DEM water level, independently of small shore-cell DEM deviations. */
+    /** Big-endian, level-major, south to north, then west to east. */
+    private static void writeLevels(MacSolver s,Path out)throws IOException {
+        int[] levels={15,30,50,100,200};
+        try(java.io.DataOutputStream bin=new java.io.DataOutputStream(new java.io.BufferedOutputStream(
+                Files.newOutputStream(out.resolve("levels.bin"))))){
+            bin.writeInt(0x574e4431);
+            bin.writeInt(s.nx);bin.writeInt(s.ny);bin.writeInt(levels.length);
+            bin.writeDouble(s.config.windFromDegrees);bin.writeDouble(s.time);
+            for(int height:levels)bin.writeInt(height);
+            for(double h:s.ground)bin.writeFloat((float)h);
+            for(int above:levels)for(int j=0;j<s.ny;j++)for(int i=0;i<s.nx;i++){
+                double z=s.ground[j*s.nx+i]+above;
+                if(z>s.config.zMax-s.dz/2)throw new IOException("Level outside domain");
+                for(int component=0;component<3;component++){
+                    float v=(float)interpolate(s,i,j,z,component);
+                    if(!Float.isFinite(v))throw new IOException("Invalid AGL velocity");
+                    bin.writeFloat(v);
+                }
+            }
+        }
+    }
     private static void writeMastPlane(MacSolver s,Path out)throws IOException{
         SimulationConfig c=s.config;double z=c.waterLevel+c.mastHeight;
         boolean[] mask=mastWaterMask(s);
