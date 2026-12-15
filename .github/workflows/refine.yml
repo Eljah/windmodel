@@ -1,0 +1,208 @@
+name: Refine Volga and Uslon
+on:
+  push:
+    branches: [gh-pages]
+    paths: ['.github/workflows/refine.yml']
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 20e540493c484fe63886d8fb6f3a45b7d56acfc1
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile once and verify the Java solver
+        run: |
+          for attempt in 1 2 3; do
+            if mvn -B -q package; then exit 0; fi
+            sleep 10
+          done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: code
+          path: |
+            target/classes
+            cases/uslon-expanded-mast15/g1056/from-135.properties
+            atlas/*.sh
+            atlas/*.gz
+            atlas/DemCache.java
+            atlas/LocalDomain.java
+          retention-days: 1
+  pilot528:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        direction: [135]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: code
+      - name: Compute all five levels for this direction
+        env:
+          N: 528
+          D: ${{ matrix.direction }}
+          THREADS: 4
+          HEAP: 13000m
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          bash atlas/refine.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: field-528-${{ matrix.direction }}
+          path: archive/
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
+  solve528:
+    needs: pilot528
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        direction: [0,15,30,45,60,75,90,105,120,150,165,180,195,210,225,240,255,270,285,300,315,330,345]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: code
+      - name: Compute all five levels for this direction
+        env:
+          N: 528
+          D: ${{ matrix.direction }}
+          THREADS: 4
+          HEAP: 13000m
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          bash atlas/refine.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: field-528-${{ matrix.direction }}
+          path: archive/
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
+
+  publish528:
+    needs: solve528
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 20e540493c484fe63886d8fb6f3a45b7d56acfc1
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: field-528-*
+          path: archive
+          merge-multiple: true
+      - env:
+          N: 528
+        run: |
+          export PATH="$JAVA_HOME_21_X64/bin:$PATH"
+          bash atlas/refine.sh publish
+  pilot1056:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        direction: [135]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: code
+      - name: Compute all five levels for this direction
+        env:
+          N: 1056
+          D: ${{ matrix.direction }}
+          THREADS: 4
+          HEAP: 13000m
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          bash atlas/refine.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: field-1056-${{ matrix.direction }}
+          path: archive/
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
+  solve1056:
+    needs: pilot1056
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        direction: [0,15,30,45,60,75,90,105,120,150,165,180,195,210,225,240,255,270,285,300,315,330,345]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: code
+      - name: Compute all five levels for this direction
+        env:
+          N: 1056
+          D: ${{ matrix.direction }}
+          THREADS: 4
+          HEAP: 13000m
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          bash atlas/refine.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: field-1056-${{ matrix.direction }}
+          path: archive/
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
+
+  publish1056:
+    needs: solve1056
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 20e540493c484fe63886d8fb6f3a45b7d56acfc1
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: field-1056-*
+          path: archive
+          merge-multiple: true
+      - env:
+          N: 1056
+        run: |
+          export PATH="$JAVA_HOME_21_X64/bin:$PATH"
+          bash atlas/refine.sh publish
