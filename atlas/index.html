@@ -33,7 +33,15 @@ label{display:block;margin-bottom:8px}#opacity{width:100px}
 #wind canvas{position:absolute;width:100%;height:100%}
 @media(max-width:760px){#altitude{order:-2;margin:0 14px 8px}#altBar{justify-content:center}}
 </style>
-<main><aside><small>ВЕРХНИЙ УСЛОН</small><h1>Ветер над Волгой</h1>
+<style>
+.lang{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.lang a,#area{font-size:14px;color:#abe4ec;padding:6px 9px;text-decoration:none;border:1px solid #416375;border-radius:7px}
+.lang a[aria-current]{color:#122937;background:#a4eede}
+#area{display:block;text-align:center;margin:8px 0;background:#204359;font-weight:bold}
+#notice{color:#ffd489;font-size:13px}
+@media(max-width:760px){aside .lang,#area,#notice{order:-5;margin:6px 14px}}
+</style>
+<main><aside><div class="lang"></div><a id="area"></a><div id="notice"></div><small>ВЕРХНИЙ УСЛОН</small><h1>Ветер над Волгой</h1>
 <div id="inlet"><svg viewBox="0 0 64 64" role="img" aria-label="Куда дует входной ветер"><circle cx="32" cy="32" r="30" fill="#173746" stroke="#587986"/><path d="M32 3v5 M32 56v5 M3 32h5 M56 32h5" stroke="#b4cbd0" stroke-width="2"/><path id="incoming" d="M32 52V12 M22 23L32 12L42 23" fill="none" stroke="#ffcf69" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><div><small>ВХОДНОЙ ВЕТЕР</small><strong id="heading"></strong><span id="to"></span></div></div><nav aria-label="Откуда дует ветер"></nav>
 <a id="mountLink" target="_blank" rel="noopener" hidden>Услонская гора · 3D</a><label id="height">Срез <select id="level"><option value="0">Волга · 15 м над водой</option></select></label><section id="altitude" hidden>
 <div id="altBar"><button id="lower" aria-label="Ниже на 5 метров">−5</button><input type="number" id="metres" min="60" max="416" step="1" aria-label="Абсолютная высота в метрах"><span>м</span><button id="higher" aria-label="Выше на 5 метров">+5</button></div>
@@ -70,7 +78,7 @@ label{display:block;margin-bottom:8px}#opacity{width:100px}
 @media(max-width:760px){.scene header,.scene .keys,.scene .bar{padding:7px 9px;gap:6px}.scene button,.scene select,.scene a{padding:7px;font-size:13px}.scene b{font-size:17px}.scene .muted{font-size:11px}.scene .hud{left:6px;top:6px;font-size:11px}.scene .tools{top:6px;right:6px}.scene .ramp{width:160px}}
 </style>
 <section class="scene" hidden>
-<header><div><b>Услонская гора</b><div class="muted" id="domain"></div></div><a id="back" href="./">К карте</a></header>
+<header><div><b>Услонская гора</b><div class="muted" id="domain"></div></div><div class="lang"></div><a id="back" href="./">К карте</a></header>
 <div class="bar">
 <label><span id="inArrow">↑</span>Ветер с <select id="from"></select></label>
 <label>Высота <select id="slices"><option value="stack">15, 100 и 200 м</option><option value="all">Все 5 уровней</option></select><input id="height3" aria-label="Высота EGM96 в метрах" type="number" min="60" max="416" step="1" style="width:62px;padding:8px 2px;background:#183948;color:#99eddb;border:1px solid #426072;border-radius:6px"></label>
@@ -86,10 +94,64 @@ label{display:block;margin-bottom:8px}#opacity{width:100px}
 <div class="muted">Высоты над поверхностью · Z растягивает и рельеф, и векторы. Для реальных углов выберите ×1.<br>Модельный сценарий · SRTM / USGS · ESA WorldCover 2021, CC BY 4.0</div></div>
 </section>
 <script>
-const layers={},n=@GRID@,q=s=>document.querySelector(s),mapEl=q('#map'),out=q('output')
+;(async()=>{
+const local=/uslon(-tt|-en)?[.]html$/.test(location.pathname)
+const rawRoot='https://raw.githubusercontent.com/Eljah/windmodel/'
+const target=local?528:1056
+let revision=''
+try{
+ const r=await fetch(rawRoot+'gh-pages/grid-'+target+'.json',{signal:AbortSignal.timeout(4000)})
+ if(r.ok){
+  const info=await r.json()
+  if(info.n===target&&/^[a-f0-9]{40}$/.test(info.sha))revision=info.sha
+ }
+}catch{}
+const preview=local&&!revision
+const layers={},n=revision?target:@GRID@,q=s=>document.querySelector(s),mapEl=q('#map'),out=q('output')
+window.layers=layers;window.unpack=unpack
 let d=135,z=1,x=0,y=0,drag,point
-const km=@KM@,heights=[@LEVELS@],wide=km===22
-const lat0=wide?55.73:55.775824,lon0=wide?49.045:48.96963,dy=wide?22000/111336.911763:.089816798,dx=wide?22000/62827.05341:.159353796
+const km=local&&revision?10:@KM@,heights=[@LEVELS@],wide=heights.length===5
+const lang=document.documentElement.lang
+function page(area,code){
+ const u=new URL(location.href)
+ u.pathname=u.pathname.replace(/[^/]*$/, (area?'uslon': 'index')+(code==='ru'?'':'-'+code)+'.html')
+ u.searchParams.set('wind',d)
+ return u.href
+}
+for(const el of document.querySelectorAll('.lang')){
+ for(const [code,label] of Object.entries({ru:'Русский',tt:'Татарча',en:'English'})){
+  const a=document.createElement('a')
+  a.textContent=label;a.lang=code;a.href=page(local,code)
+  if(code===lang)a.setAttribute('aria-current','page')
+  a.onclick=()=>{a.href=page(local,code)}
+  el.append(a)
+ }
+}
+q('#area').textContent=local?'Волга · 22 × 22 км':'Услонская гора · 10 × 10 км'
+q('#area').href=page(!local,lang)
+if(local)q('h1').textContent=document.title='Услонская гора'
+if(preview)q('#notice').textContent='10 × 10 км · Фрагмент общей сетки. Отдельный расчёт пока не опубликован.'
+const assetRoot=rawRoot+revision+'/site/'
+const loading=new Map()
+async function remote(key){
+ if(layers[key])return
+ if(loading.has(key))return loading.get(key)
+ const work=(async()=>{
+  const r=await fetch(assetRoot+key+'.js')
+  if(!r.ok)throw Error(key)
+  // Parse the generated tile records as data without executing remote code.
+  const lines=(await r.text()).trim().split('\n')
+  const parse=s=>JSON.parse(s.replaceAll("'",'"'))
+  const record=lines[0].split('{tiles:')[1].split(',cells:')
+  const data=record[1].slice(0,-2)
+  const cells=data.startsWith('unpack(')?unpack(data.slice(8,-2)):parse(data)
+  if(key==='base')layers.coast={tiles:parse(lines[1].split('{tiles:')[1].slice(0,-2))}
+  layers[key]={tiles:parse(record[0]),cells}
+ })()
+ loading.set(key,work)
+ try{await work}finally{loading.delete(key)}
+}
+const lat0=km===22?55.73:55.775824,lon0=km===22?49.045:48.96963,dy=km===22?22000/111336.911763:.089816798,dx=km===22?22000/62827.05341:.159353796
 const layerKey=()=> absolute()?'horizontal':(q('#level').value==='0'?'':'h'+q('#level').value)+'d'+d
 for(const h of heights)q('#level').add(new Option(h+' м над рельефом',h))
 const absolute=()=>q('#level').value==='abs'
@@ -137,7 +199,7 @@ async function getProfile(dir){
      if(embedded[dir])body=new Blob([Uint8Array.from(atob(embedded[dir]),c=>c.charCodeAt(0))]).stream()
      else{
        if(location.protocol==='file:')throw Error('local')
-       const res=await fetch('https://raw.githubusercontent.com/Eljah/windmodel/expanded-'+n+'/archive/g'+n+'/d'+String(dir).padStart(3,'0')+'/levels.bin.gz',{signal:AbortSignal.timeout(18000)})
+       const res=await fetch(rawRoot+(revision||'expanded-'+n)+'/archive/g'+n+'/d'+String(dir).padStart(3,'0')+'/levels.bin.gz',{signal:AbortSignal.timeout(revision?90000:18000)})
        if(!res.ok)throw Error('archive')
        body=res.body
      }
@@ -146,7 +208,8 @@ async function getProfile(dir){
    }catch{
      const series=await Promise.all(heights.map(async h=>{
        const key='h'+h+'d'+dir
-       if(!layers[key])await new Promise((resolve,reject)=>{
+       if(revision)await remote(key)
+       else if(!layers[key])await new Promise((resolve,reject)=>{
          const s=document.createElement('script')
          s.src=key+'.js?v=agl-22-'+n
          s.onload=()=>{s.remove();resolve()};s.onerror=()=>{s.remove();reject(Error(key))}
@@ -165,7 +228,7 @@ async function getProfile(dir){
  try{
    const profile=await work
    cache.set(dir,profile)
-   if(cache.size>3)cache.delete(cache.keys().next().value)
+   if(cache.size>(n>528?1:3))cache.delete(cache.keys().next().value)
    return profile
  }finally{pending.delete(dir)}
 }
@@ -227,7 +290,16 @@ async function horizontal(dir,serial){
    layers.horizontal=slice
    q('#wind').replaceChildren(paint(slice))
    arrows(slice.cells)
-   q('#coverage').textContent='С данными '+(slice.count*100/(n*n)).toFixed(1).replace('.',',')+'% площади · '+(slice.raw?'исходные векторы':'округлённые данные карты')
+   let coverage=slice.count/(n*n)
+   if(preview){
+    const left=Math.round(n*(.5+(48.96963-49.045)/dx-5/22))
+    const top=Math.round(n*(.5-(55.775824-55.73)/dy-5/22))
+    const side=Math.round(n*10/22)
+    let valid=0
+    for(let j=top;j<top+side;j++)for(let i=left;i<left+side;i++)if(Number.isFinite(slice.field[4*(j*n+i)]))valid++
+    coverage=valid/(side*side)
+   }
+   q('#coverage').textContent='С данными '+(coverage*100).toFixed(1).replace('.',',')+'% площади · '+(slice.raw?'исходные векторы':'округлённые данные карты')
    read()
  }catch(e){
    if(serial===epoch)out.value=q('#coverage').textContent='Срез недоступен. Выберите направление ещё раз.'
@@ -247,7 +319,7 @@ function unpack(encoded){
 function cellAt(cells,i){return typeof cells==='function'?cells(i):cells[i]}
 let previousArrows,previousArea
 function arrows(cells){
- const stride=wide?Math.max(1,Math.round(8/z)):Math.max(1,Math.round(n/32)),step=1024/n
+ const stride=wide?Math.max(1,Math.round(n/66/z)):Math.max(1,Math.round(n/32)),step=1024/n
  const block=stride*6,px=n/(mapEl.clientWidth*z||1)
  const start=v=>Math.max(0,(Math.floor(-v*px/block)-1)*block)
  const end=v=>Math.min(n,(Math.ceil((mapEl.clientWidth-v)*px/block)+1)*block)
@@ -274,6 +346,7 @@ function render(key,id){
  q('#'+id).replaceChildren(...layers[key].tiles.map(t=>{let img=new Image();img.alt='';img.src=t;return img}))
  if(id==="base"&&layers.coast)render("coast","coast");if(id==="wind"){arrows(layers[key].cells);read()}}
  if(layers[key])return show()
+ if(revision)return remote(key).then(show).catch(()=>out.value='Ошибка загрузки '+key)
  let s=document.createElement('script');s.src=key+'.js?v=agl-'+km+'-'+n;s.onload=()=>{show();s.remove()};s.onerror=()=>{if(id==='base'||key===layerKey())out.value='Ошибка загрузки '+key;s.remove()};document.body.append(s)
 }
 function read(){
@@ -292,6 +365,9 @@ function read(){
 function select(i){
  epoch++;delete layers.horizontal
  d=(i+360)%360
+ q('#area').href=page(!local,lang)
+ for(const a of document.querySelectorAll('.lang a'))a.href=page(local,a.lang)
+ if(revision)for(const key of Object.keys(layers))if(key.includes('d')&&key!==layerKey())delete layers[key]
  if(wide){
   const url=new URL(location.href)
   url.searchParams.set('view','3d');url.searchParams.set('wind',d)
@@ -307,10 +383,16 @@ function select(i){
 }
 for(let i=0;i<360;i+=15){let b=document.createElement('button');b.textContent=i+'°';b.onclick=()=>select(i);q('nav').append(b)}
 function move(){
+ if(preview){
+  const w=mapEl.clientWidth
+  z=Math.max(2.2,z)
+  const limit=(p,c)=>Math.max(w-(c+5/22)*z*w,Math.min(-z*w*(c-5/22),p))
+  x=limit(x,.5+(48.969630-49.045)/dx);y=limit(y,.5-(55.775824-55.73)/dy)
+ }
  let bound=(1-z)*mapEl.clientWidth;x=Math.min(0,Math.max(bound,x));y=Math.min(0,Math.max(bound,y))
- q('#plane').style.transform='translate('+x+'px,'+y+'px) scale('+z+')';q('#scale').style.width=z*(wide?(z>4?25:200)/22:10)+'%';if(wide)q('#scale').textContent=z>4?'250 м':'2 км';if(point)read();if(wide&&layers[layerKey()])arrows(layers[layerKey()].cells)
+ q('#plane').style.transform='translate('+x+'px,'+y+'px) scale('+z+')';q('#scale').style.width=z*(wide?(z>4?25:200)/km:10)+'%';if(wide)q('#scale').textContent=z>4?'250 м':'2 км';if(point)read();if(wide&&layers[layerKey()])arrows(layers[layerKey()].cells)
 }
-function zoom(k){let old=z;z=Math.min(wide?10:5,Math.max(1,z*k));let m=mapEl.clientWidth/2;x=m+(x-m)*z/old;y=m+(y-m)*z/old;move()}
+function zoom(k){let old=z;z=Math.min(wide?20:5,Math.max(1,z*k));let m=mapEl.clientWidth/2;x=m+(x-m)*z/old;y=m+(y-m)*z/old;move()}
 q('#zoom').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>zoom([.67,1.5,0][i]))
 mapEl.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.25:.8)}
 mapEl.onpointerdown=e=>{if(e.target.closest('button'))return;mapEl.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,x,y]}
@@ -325,7 +407,7 @@ const initial3=Number(params3.get('wind'))
 if(params3.has('wind')&&initial3>=0&&initial3<360&&initial3%15===0)d=initial3
 if(wide&&params3.get('view')==='3d')mountain()
 else{
- move();render('base','base');select(135)
+ move();render('base','base');select(d)
  if(d!==initial3&&params3.has('wind')&&initial3>=0&&initial3<360&&initial3%15===0)select(initial3)
 }
 function mountain(){
@@ -333,9 +415,9 @@ function mountain(){
  document.title='Услонская гора · Ветер в 3D'
  q('main').hidden=true;q('.scene').hidden=false
  window.onresize=window.onkeydown=null
- const step=22000/n, fine=22000/1056,L=1750,size=169
- const originX=(322-528)*fine,originY=(778-528)*fine
- const midX=Math.round((11000+originX)/step-.5),midY=Math.round((11000+originY)/step-.5)
+ const step=km*1000/n, fine=22000/1056,L=1750,size=169
+ const originX=(322-528)*fine-(lon0-49.045)*62827.05341,originY=(778-528)*fine-(lat0-55.73)*111336.911763
+ const midX=Math.round((km*500+originX)/step-.5),midY=Math.round((km*500+originY)/step-.5)
  const east=i=>(i+.5-n/2)*step-originX,north=j=>(j+.5-n/2)*step-originY
  const radius=Math.ceil(L/step)
  const from=$('from'),slices=$('slices')
@@ -351,6 +433,7 @@ function mountain(){
   if(slices.value==='abs')url.searchParams.set('z',altitude)
   else url.searchParams.delete('z')
   if(location.protocol.startsWith('http'))history.replaceState(null,'',url)
+  for(const a of document.querySelectorAll('.lang a'))a.href=page(local,a.lang)
   url.searchParams.delete('view');$('back').href=url.href
  }
  $('height3').onchange=()=>{
@@ -588,4 +671,5 @@ function mountain(){
  reset();loadWind()
 }
 
+})()
 </script></html>
