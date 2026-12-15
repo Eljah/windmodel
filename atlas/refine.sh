@@ -1,21 +1,37 @@
 #!/usr/bin/env bash
-# Usage after Maven build and PrepareExpandedTerrain: bash atlas/refine.sh 64 6
 set -euo pipefail
-n=${1:-64}
-export n
-export CP=${CP:-target/classes}
-[[ $n =~ ^[0-9]+$ && $n -ge 48 ]]
-mkdir -p cases/mast$n results/mast$n
-for i in $(seq -w 0 15 345);do
-  sed "s/nx=48/nx=$n/;s/ny=48/ny=$n/;s@output=.*@output=results/mast$n/d$i@;s/135/$i/g;s/case_name=/case_name=g$n-/" cases/uslon-mast15/from-135.properties > cases/mast$n/d$i.properties
-  if [[ -f results/mast$n/d$i/COMPLETED ]];then
-    (cd results/mast$n/d$i && sha256sum -c NUMERICAL_SHA256SUMS.txt >&2)
-    cmp cases/mast$n/d$i.properties results/mast$n/d$i/case.properties >&2 || exit 1
-  else
-    if [[ -d results/mast$n/d$i ]];then mv "results/mast$n/d$i" "results/mast$n/partial-$i-$(date +%s)"; fi
-    echo "$i"
+bash atlas/restore.sh "$N"
+if [[ $N == 528 ]]; then
+  java atlas/LocalDomain.java
+  sed -i 's/length_x_m=22000/length_x_m=10000/;s/length_y_m=22000/length_y_m=10000/;s/uslon-expanded-mast15-g/uslon-local-mast15-g/' cases/uslon-expanded-mast15/g1056/from-135.properties
+fi
+if [[ ${1:-} != publish ]]; then
+  bash atlas/expanded.sh "$N" "$D"
+  bash atlas/archive-case.sh "$N" "$D"
+  exit
+fi
+for d in {0..345..15}; do
+  bash atlas/check-fields.sh "archive/g$N/d$(printf %03d "$d")"
+done
+java -Xmx4g -Dwind.local=$([[ $N == 528 ]] && echo true || echo false) atlas/Tiles.java "archive/g$N" "$N" expanded
+git config user.name 'github-actions[bot]'
+git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+branch="atlas-$N-$GITHUB_RUN_ID"
+git add -f site/base.js
+for d in {0..345..15}; do
+  git add -f "archive/g$N/d$(printf %03d "$d")" "site/d$d.js" site/h{15,30,50,100,200}d"$d".js
+  if (( d % 90 == 75 )); then
+    git commit -m "Archive validated fields and tiles through $d degrees"
+    git push origin "HEAD:refs/heads/$branch"
   fi
-done | xargs -r -P "${2:-4}" -I DIR sh -ec '
-java -Xmx${HEAP:-360m} -XX:+UseSerialGC -Dwind.threads=1 -Dwind.fastScans=true -Dwind.mg=true -Dwind.mg.interpolation=linear -Dwind.mg.firstHorizontalFactor=2 -cp "$CP" solver.verified.WindSimulation cases/mast$n/dDIR.properties > results/mast$n/DIR.log 2>&1
-cd results/mast$n/dDIR && sha256sum -c NUMERICAL_SHA256SUMS.txt'
-java -Xmx400m atlas/Tiles.java results/mast$n "$n"
+done
+# Publish only a tiny pointer, after all 144 layers are available.
+sha=$(git rev-parse HEAD)
+git fetch --depth=1 origin gh-pages
+git checkout --detach FETCH_HEAD
+file="grid-$N.json"
+test ! -e "$file"
+printf '{"sha":"%s","n":%d}\n' "$sha" "$N" > "$file"
+git add -f "$file"
+git commit -m "Activate validated $N grid for all 24 directions"
+git push origin HEAD:refs/heads/gh-pages

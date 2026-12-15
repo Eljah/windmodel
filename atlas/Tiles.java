@@ -68,6 +68,7 @@ public class Tiles {
         }
     }
     static boolean wide;
+    static final boolean local=Boolean.getBoolean("wind.local");
     static final int[] levels={15,30,50,100,200};
     static InputStream open(Path file)throws IOException{
         if(Files.isRegularFile(file))return new BufferedInputStream(Files.newInputStream(file));
@@ -182,8 +183,8 @@ public class Tiles {
                 if(a[15].equals("0"))continue;
                 double u=Double.parseDouble(a[9]),v=Double.parseDouble(a[10]),s=Math.hypot(u,v);
                 check(a[15].equals("1")&&Math.abs(s-Double.parseDouble(a[14]))<1e-6,"velocity");
-                check(Math.abs(Double.parseDouble(a[4])-(wide?55.73:55.775824)-(.5-(y+.5)/n)*(wide?22000/111336.91176303565:.089816798))<1e-7 &&
-                      Math.abs(Double.parseDouble(a[5])-(wide?49.045:48.96963)-((x+.5)/n-.5)*(wide?22000/62827.053409876295:.159353796))<1e-7,"extent");
+                check(Math.abs(Double.parseDouble(a[4])-(wide&&!local?55.73:55.775824)-(.5-(y+.5)/n)*(wide&&!local?22000/111336.91176303565:.089816798))<1e-7 &&
+                      Math.abs(Double.parseDouble(a[5])-(wide&&!local?49.045:48.96963)-((x+.5)/n-.5)*(wide&&!local?22000/62827.053409876295:.159353796))<1e-7,"extent");
                 water++;
                 bearing[k]=Math.atan2(-v,u);
                 cells[k]=String.format(Locale.ROOT,"[%.2f,%d]",s,Math.round((Math.toDegrees(bearing[k])+450)%360)%360);
