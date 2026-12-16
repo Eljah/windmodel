@@ -1,6 +1,6 @@
-<!doctype html><html lang="ru"><meta charset="utf-8">
+<!doctype html><html lang="tt"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ветер над Волгой · Верхний Услон</title>
+<title>Идел өстендә җил · Югары Ослан</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#102533;color:#f2f5ee;font:15px/1.45 system-ui}main{display:grid;grid-template-columns:310px minmax(0,1fr);max-width:1320px;margin:auto}aside{padding:32px 24px}h1{font-size:34px;line-height:1.05;letter-spacing:-1px;margin:10px 0 26px}small,label,footer{color:#b4cbd0}small{letter-spacing:2px;font-weight:bold}strong{font-size:30px;display:block;color:#77e1c9}button{background:#233f4c;color:white;border:none;border-radius:6px;padding:9px 0;font:inherit;cursor:pointer}button:hover{background:#396476}button[aria-pressed=true]{background:#77e1c9;color:#112c3a;font-weight:bold}nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:12px 0 20px}#map{position:relative;width:min(100%,100dvh);aspect-ratio:1;align-self:center;justify-self:center;overflow:hidden;background:#173442;touch-action:none;cursor:crosshair}#plane,#plane>div{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;transform-origin:0 0}img{display:block;width:100%;height:100%;pointer-events:none}#zoom{position:absolute;top:12px;right:12px;display:flex;gap:4px}#zoom button{width:42px;font-weight:bold}output,#scale,#north{position:absolute;background:#102533e8;padding:6px 10px;border-radius:5px;pointer-events:none}output{bottom:12px;left:12px;max-width:94%;font-size:13px}#scale{top:56px;left:12px;width:10%;border-bottom:3px solid white;text-align:center;font-size:12px;padding:2px 0}#north{left:12px;top:12px}#legend{display:flex;margin:10px 0 18px}#legend span{flex:1;border-top:10px solid;font-size:12px;padding-top:4px}input{accent-color:#77e1c9;vertical-align:middle;max-width:46%}footer{font-size:12px;margin-top:18px}p{margin:13px 0}
 @media(max-width:760px){main{display:flex;flex-direction:column}aside{display:contents}h1{font-size:23px;margin:10px 14px;order:-4}small{display:none}#map{order:-2}strong{font-size:21px;order:-3;margin:0 14px 10px}nav{grid-template-columns:repeat(6,1fr);margin:10px 14px}label,p,footer,#legend{margin:5px 14px}button{padding:7px 0}}
@@ -32,6 +32,7 @@ label{display:block;margin-bottom:8px}#opacity{width:100px}
 #elevation{max-width:none;width:100%;margin:10px 0 2px}
 #wind canvas{position:absolute;width:100%;height:100%}
 @media(max-width:760px){#altitude{order:-2;margin:0 14px 8px}#altBar{justify-content:center}}
+aside .guide{display:block;color:#a4eede;font-size:15px;margin:6px 0 14px;text-underline-offset:4px} @media(max-width:760px){aside .guide{order:-5;margin:0 14px 10px}}
 </style>
 <style>
 .lang{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
@@ -41,21 +42,21 @@ label{display:block;margin-bottom:8px}#opacity{width:100px}
 #notice{color:#ffd489;font-size:13px}
 @media(max-width:760px){aside .lang,#area,#notice{order:-5;margin:6px 14px}}
 </style>
-<main><aside><div class="lang"></div><a id="area"></a><div id="notice"></div><small>ВЕРХНИЙ УСЛОН</small><h1>Ветер над Волгой</h1>
-<div id="inlet"><svg viewBox="0 0 64 64" role="img" aria-label="Куда дует входной ветер"><circle cx="32" cy="32" r="30" fill="#173746" stroke="#587986"/><path d="M32 3v5 M32 56v5 M3 32h5 M56 32h5" stroke="#b4cbd0" stroke-width="2"/><path id="incoming" d="M32 52V12 M22 23L32 12L42 23" fill="none" stroke="#ffcf69" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><div><small>ВХОДНОЙ ВЕТЕР</small><strong id="heading"></strong><span id="to"></span></div></div><nav aria-label="Откуда дует ветер"></nav>
-<a id="mountLink" target="_blank" rel="noopener" hidden>Услонская гора · 3D</a><label id="height">Срез <select id="level"><option value="0">Волга · 15 м над водой</option></select></label><section id="altitude" hidden>
-<div id="altBar"><button id="lower" aria-label="Ниже на 5 метров">−5</button><input type="number" id="metres" min="60" max="416" step="1" aria-label="Абсолютная высота в метрах"><span>м</span><button id="higher" aria-label="Выше на 5 метров">+5</button></div>
-<input type="range" id="elevation" min="60" max="416" step="1" aria-label="Высота плоскости">
+<main><aside><div class="lang"></div><a class="guide" href="methods.html" target="_blank" rel="noopener">Җилне ничек исәплибез</a><a id="area"></a><div id="notice"></div><small>ЮГАРЫ ОСЛАН</small><h1>Идел өстендә җил</h1>
+<div id="inlet"><svg viewBox="0 0 64 64" role="img" aria-label="Керүче җил кая исә"><circle cx="32" cy="32" r="30" fill="#173746" stroke="#587986"/><path d="M32 3v5 M32 56v5 M3 32h5 M56 32h5" stroke="#b4cbd0" stroke-width="2"/><path id="incoming" d="M32 52V12 M22 23L32 12L42 23" fill="none" stroke="#ffcf69" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><div><small>КЕРҮЧЕ ҖИЛ</small><strong id="heading"></strong><span id="to"></span></div></div><nav aria-label="Җил кайдан исә"></nav>
+<a id="mountLink" target="_blank" rel="noopener" hidden>Ослан тавы · 3D</a><label id="height">Кисем <select id="level"><option value="0">Идел · су өстеннән 15 м</option></select></label><section id="altitude" hidden>
+<div id="altBar"><button id="lower" aria-label="5 метр түбәнрәк">−5</button><input type="number" id="metres" min="60" max="416" step="1" aria-label="Абсолют биеклек, метрларда"><span>м</span><button id="higher" aria-label="5 метр югарырак">+5</button></div>
+<input type="range" id="elevation" min="60" max="416" step="1" aria-label="Кисем биеклеге">
 <div id="coverage"></div>
-<p>Интерполяция между уровнями 15–200 м над поверхностью. За этими пределами виден только рельеф.</p>
-</section><label id="toggle"><input type="checkbox" id="only">Только стрелки</label><div id="speed"><label>Заливка <input id="opacity" type="range" min="0" max="100" value="95"></label>
-<p><span id="speedLabel">Скорость над водой</span>, м/с</p><div id="legend"></div></div>
-<p>Стрелки показывают направление потока. Цвет сглажен. Нажмите на карту, чтобы узнать скорость в ячейке. ↑ и ↓ в подписи показывают вертикальное движение.</p>
+<p>Өслектән 15–200 м биеклектәге катламнар арасында интерполяция ясала. Бу чикләрдән тыш рельеф кына күренә.</p>
+</section><label id="toggle"><input type="checkbox" id="only">Уклар гына</label><div id="speed"><label>Төс куелыгы <input id="opacity" type="range" min="0" max="100" value="95"></label>
+<p><span id="speedLabel">Су өстендә тизлек</span>, м/с</p><div id="legend"></div></div>
+<p>Уклар агым юнәлешен күрсәтә. Төсләр салмак үзгәрә. Шакмактагы тизлекне белү өчен картага басыгыз. ↑ һәм ↓ һаваның өскә һәм аска хәрәкәтен күрсәтә.</p>
 <p id="grid"></p>
-<footer>Условные сценарии, не прогноз. Берег по исторической модели высот. Север сверху.<br><br>SRTM · USGS / Mapzen / Tilezen<br><span id="credits"></span></footer></aside>
-<section id="map"><div id="plane"><div id="base"></div><div id="wind"></div><div id="coast"></div><svg id="arrows" viewBox="0 0 1024 1024" aria-hidden="true"></svg><div id="dot"></div></div><div id="north">↑ С</div><div id="scale">1 км</div>
-<div id="zoom"><button aria-label="Уменьшить">−</button><button aria-label="Увеличить">+</button><button aria-label="Весь участок">1:1</button></div>
-<output>Загрузка…</output></section></main>
+<footer>Бу фараз түгел, модельдә исәпләнгән очраклар. Яр сызыгы элекке биеклекләр моделе буенча бирелә. Төньяк өстә.<br><br>SRTM · USGS / Mapzen / Tilezen<br><span id="credits"></span></footer></aside>
+<section id="map"><div id="plane"><div id="base"></div><div id="wind"></div><div id="coast"></div><svg id="arrows" viewBox="0 0 1024 1024" aria-hidden="true"></svg><div id="dot"></div></div><div id="north">↑ Т</div><div id="scale">1 км</div>
+<div id="zoom"><button aria-label="Кечерәйтү">−</button><button aria-label="Зурайту">+</button><button aria-label="Бөтен мәйдан">1:1</button></div>
+<output>Йөкләнә…</output></section></main>
 <style>
 #mountLink,.scene button,.scene select,.scene a{font:600 14px Arial;color:#e1eff5;background:#203c51;border:1px solid #426072;border-radius:8px;padding:9px 12px;cursor:pointer;text-decoration:none;height:auto;width:auto}
 #mountLink{display:block;background:#7ae0cc;color:#0d3039;text-align:center;margin:10px 0}
@@ -78,29 +79,29 @@ label{display:block;margin-bottom:8px}#opacity{width:100px}
 @media(max-width:760px){.scene header,.scene .keys,.scene .bar{padding:7px 9px;gap:6px}.scene button,.scene select,.scene a{padding:7px;font-size:13px}.scene b{font-size:17px}.scene .muted{font-size:11px}.scene .hud{left:6px;top:6px;font-size:11px}.scene .tools{top:6px;right:6px}.scene .ramp{width:160px}}
 </style>
 <section class="scene" hidden>
-<header><div><b>Услонская гора</b><div class="muted" id="domain"></div></div><div class="lang"></div><a id="back" href="./">К карте</a></header>
+<header><div><b>Ослан тавы</b><div class="muted" id="domain"></div></div><div class="lang"></div><a class="guide" href="methods.html" target="_blank" rel="noopener">Җилне ничек исәплибез</a><a id="back" href="./">Картага</a></header>
 <div class="bar">
-<label><span id="inArrow">↑</span>Ветер с <select id="from"></select></label>
-<label>Высота <select id="slices"><option value="stack">15, 100 и 200 м</option><option value="all">Все 5 уровней</option></select><input id="height3" aria-label="Высота EGM96 в метрах" type="number" min="60" max="416" step="1" style="width:62px;padding:8px 2px;background:#183948;color:#99eddb;border:1px solid #426072;border-radius:6px"></label>
+<label><span id="inArrow">↑</span>Җил кайдан исә · <select id="from"></select></label>
+<label>Биеклек <select id="slices"><option value="stack">15, 100 һәм 200 м</option><option value="all">Барлык 5 катлам</option></select><input id="height3" aria-label="EGM96 буенча биеклек, метрларда" type="number" min="60" max="416" step="1" style="width:62px;padding:8px 2px;background:#183948;color:#99eddb;border:1px solid #426072;border-radius:6px"></label>
 <label>Рельеф Z <select id="gain"><option value="1">×1</option><option value="2">×2</option><option value="3" selected>×3</option><option value="5">×5</option></select></label>
-<label>Стрелки <select id="spacing"><option value="-1" selected>Авто</option><option value="1">Каждая ячейка</option><option value="2">Через одну</option><option value="4">Каждая 4-я</option><option value="6">Каждая 6-я</option><option value="0">Скрыть</option></select></label>
-<button id="resetView">Сбросить вид</button>
+<label>Уклар <select id="spacing"><option value="-1" selected>Автоматик</option><option value="1">Һәр шакмак</option><option value="2">Ике шакмак саен</option><option value="4">Дүрт шакмак саен</option><option value="6">Алты шакмак саен</option><option value="0">Яшерү</option></select></label>
+<button id="resetView">Баштагы күренеш</button>
 </div>
-<div class="stage"><canvas id="world" tabindex="0" aria-label="Объёмное поле ветра. Вращение стрелками клавиатуры, масштаб плюс и минус."></canvas>
+<div class="stage"><canvas id="world" tabindex="0" aria-label="Өч үлчәмле җил кыры. Борыр өчен клавиатура укларын, масштаб өчен плюс һәм минусны кулланыгыз."></canvas>
 <div class="hud"><div id="flow"></div><div id="source3"></div><div id="density"></div></div>
-<div class="tools"><button id="closer" aria-label="Приблизить">＋</button><button id="farther" aria-label="Отдалить">−</button><button id="plan">Сверху</button><button id="side">С Волги</button></div>
+<div class="tools"><button id="closer" aria-label="Якынайту">＋</button><button id="farther" aria-label="Ерагайту">−</button><button id="plan">Өстән</button><button id="side">Идел ягыннан</button></div>
 <div id="sample"></div></div>
-<div class="keys"><div>Скорость в 3D, м/с<div class="ramp"><span>0</span><span>3</span><span>6</span><span>9</span><span>12+</span></div></div>
-<div class="muted">Высоты над поверхностью · Z растягивает и рельеф, и векторы. Для реальных углов выберите ×1.<br>Модельный сценарий · SRTM / USGS · ESA WorldCover 2021, CC BY 4.0</div></div>
+<div class="keys"><div>3D тизлек, м/с<div class="ramp"><span>0</span><span>3</span><span>6</span><span>9</span><span>12+</span></div></div>
+<div class="muted">Биеклекләр өслектән санала · Z рельефны да, векторларны да вертикаль буенча суза. Чын почмакларны күрү өчен ×1 сайлагыз.<br>Модельдә исәпләнгән очрак · SRTM / USGS · ESA WorldCover 2021, CC BY 4.0</div></div>
 </section>
 <script>
 ;(async()=>{
-const local=/uslon(-tt|-en)?[.]html$/.test(location.pathname)
+const local=/uslon(-tt|-en|-ru)?[.]html$/.test(location.pathname)
 const rawRoot='https://raw.githubusercontent.com/Eljah/windmodel/'
 const target=local?528:1056
-let revision=''
+let revision=local?'757383014d6d5b2b56d272dc7db0fef2994f29cb':''
 try{
- const r=await fetch(rawRoot+'gh-pages/grid-'+target+'.json',{signal:AbortSignal.timeout(4000)})
+ const r=await fetch(local?'grid-528.json':rawRoot+'gh-pages/grid-'+target+'.json',{cache:'no-cache',signal:AbortSignal.timeout(local?8000:4000)})
  if(r.ok){
   const info=await r.json()
   if(info.n===target&&/^[a-f0-9]{40}$/.test(info.sha))revision=info.sha
@@ -114,7 +115,7 @@ const km=local&&revision?10:22,heights=[15,30,50,100,200],wide=heights.length===
 const lang=document.documentElement.lang
 function page(area,code){
  const u=new URL(location.href)
- u.pathname=u.pathname.replace(/[^/]*$/, (area?'uslon': 'index')+(code==='ru'?'':'-'+code)+'.html')
+ u.pathname=u.pathname.replace(/[^/]*$/, (area?'uslon': 'index')+(code==='tt'?'':'-'+code)+'.html')
  u.searchParams.set('wind',d)
  return u.href
 }
@@ -127,10 +128,10 @@ for(const el of document.querySelectorAll('.lang')){
   el.append(a)
  }
 }
-q('#area').textContent=local?'Волга · 22 × 22 км':'Услонская гора · 10 × 10 км'
+q('#area').textContent=local?'Идел · 22 × 22 км':'Ослан тавы · 10 × 10 км'
 q('#area').href=page(!local,lang)
-if(local)q('h1').textContent=document.title='Услонская гора'
-if(preview)q('#notice').textContent='10 × 10 км · Фрагмент общей сетки. Отдельный расчёт пока не опубликован.'
+if(local)q('h1').textContent=document.title='Ослан тавы'
+if(preview)q('#notice').textContent='10 × 10 км · Гомуми челтәрнең бер өлеше. Аерым исәпләү нәтиҗәләре әлегә басылмады.'
 const assetRoot=rawRoot+revision+'/site/'
 const loading=new Map()
 async function remote(key){
@@ -153,14 +154,14 @@ async function remote(key){
 }
 const lat0=km===22?55.73:55.775824,lon0=km===22?49.045:48.96963,dy=km===22?22000/111336.911763:.089816798,dx=km===22?22000/62827.05341:.159353796
 const layerKey=()=> absolute()?'horizontal':(q('#level').value==='0'?'':'h'+q('#level').value)+'d'+d
-for(const h of heights)q('#level').add(new Option(h+' м над рельефом',h))
+for(const h of heights)q('#level').add(new Option(h+' м рельеф өстендә',h))
 const absolute=()=>q('#level').value==='abs'
 const requested=Number(new URLSearchParams(location.search).get('z'))
 let altitude=requested>=60&&requested<=416?Math.round(requested):150
 let epoch=0,timer
 const cache=new Map(),pending=new Map()
 if(wide){
- q('#level').add(new Option('Абсолютная высота · EGM96','abs'),0)
+ q('#level').add(new Option('Абсолют биеклек · EGM96','abs'),0)
  q('#level').value=requested>=60&&requested<=416?'abs':'15'
 }
 function altitudeUI(){
@@ -282,7 +283,7 @@ function paint(slice){
 }
 async function horizontal(dir,serial){
  const Z=altitude
- q('#coverage').textContent='Загрузка профиля…'
+ q('#coverage').textContent='Профиль йөкләнә…'
  try{
    const profile=await getProfile(dir)
    if(serial!==epoch||!absolute()||Z!==altitude)return
@@ -299,21 +300,21 @@ async function horizontal(dir,serial){
     for(let j=top;j<top+side;j++)for(let i=left;i<left+side;i++)if(Number.isFinite(slice.field[4*(j*n+i)]))valid++
     coverage=valid/(side*side)
    }
-   q('#coverage').textContent='С данными '+(coverage*100).toFixed(1).replace('.',',')+'% площади · '+(slice.raw?'исходные векторы':'округлённые данные карты')
+   q('#coverage').textContent='Мәгълүмат бар · '+(coverage*100).toFixed(1).replace('.',',')+'% мәйданда · '+(slice.raw?'башлангыч векторлар':'картадагы түгәрәкләнгән саннар')
    read()
  }catch(e){
-   if(serial===epoch)out.value=q('#coverage').textContent='Срез недоступен. Выберите направление ещё раз.'
+   if(serial===epoch)out.value=q('#coverage').textContent='Кисем ачылмый. Юнәлешне кабат сайлагыз.'
  }
 }
 
-q('#level').onchange=()=>{altitudeUI();q('#speedLabel').textContent=q('#level').value==='0'?'Скорость над водой':'Горизонтальная скорость';display();select(d)}
-q('#grid').innerHTML=km+' × '+km+' км · '+n+' × '+n+' × 72<br>Шаг '+(km*1000/n).toFixed(2).replace('.',',')+' м · 1800 с'
-q('#credits').textContent=wide?'Вода · © ESA WorldCover 2021 / Copernicus Sentinel 2021 · CC BY 4.0':'Верхний Услон'
+q('#level').onchange=()=>{altitudeUI();q('#speedLabel').textContent=q('#level').value==='0'?'Су өстендә тизлек':'Горизонталь тизлек';display();select(d)}
+q('#grid').innerHTML=km+' × '+km+' км · '+n+' × '+n+' × 72<br>Адым '+(km*1000/n).toFixed(2).replace('.',',')+' м · 1800 с'
+q('#credits').textContent=wide?'Су · © ESA WorldCover 2021 / Copernicus Sentinel 2021 · CC BY 4.0':'Югары Ослан'
 q('#scale').textContent=wide?'2 км':'1 км'
 q('#legend').innerHTML=[0,2,4,6,8,10,'12+'].map(v=>'<span>'+v+'</span>').join('')
 function unpack(encoded){
  const raw=atob(encoded),view=new DataView(Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer)
- if(raw.length!==n*n*8)throw Error('Неполный срез')
+ if(raw.length!==n*n*8)throw Error('Кисем тулы түгел')
  return i=>[view.getUint16(i*8)/100,view.getUint16(i*8+2),view.getInt16(i*8+4)/100,view.getInt16(i*8+6)]
 }
 function cellAt(cells,i){return typeof cells==='function'?cells(i):cells[i]}
@@ -346,18 +347,18 @@ function render(key,id){
  q('#'+id).replaceChildren(...layers[key].tiles.map(t=>{let img=new Image();img.alt='';img.src=t;return img}))
  if(id==="base"&&layers.coast)render("coast","coast");if(id==="wind"){arrows(layers[key].cells);read()}}
  if(layers[key])return show()
- if(revision)return remote(key).then(show).catch(()=>out.value='Ошибка загрузки '+key)
- let s=document.createElement('script');s.src=key+'.js?v=agl-'+km+'-'+n;s.onload=()=>{show();s.remove()};s.onerror=()=>{if(id==='base'||key===layerKey())out.value='Ошибка загрузки '+key;s.remove()};document.body.append(s)
+ if(revision)return remote(key).then(show).catch(()=>out.value='Йөкләү хатасы · '+key)
+ let s=document.createElement('script');s.src=key+'.js?v=agl-'+km+'-'+n;s.onload=()=>{show();s.remove()};s.onerror=()=>{if(id==='base'||key===layerKey())out.value='Йөкләү хатасы · '+key;s.remove()};document.body.append(s)
 }
 function read(){
- if(!point||!layers[layerKey()]){out.value='Верхний Услон  /  Волга';return}
+ if(!point||!layers[layerKey()]){out.value='Югары Ослан  /  Идел';return}
  let [a,b]=point,idx=Math.floor(b*n)*n+Math.floor(a*n),c=cellAt(layers[layerKey()].cells,idx)
  let place=(lat0+(.5-b)*dy).toFixed(5)+'° N  '+(lon0+(a-.5)*dx).toFixed(5)+'° E'
- let info=c?c[0].toFixed(1).replace('.',',')+' м/с'+(c[0]<.2?'':' → '+(Math.round(c[1])%360)+'°'):'вне водной маски'
+ let info=c?c[0].toFixed(1).replace('.',',')+' м/с'+(c[0]<.2?'':' → '+(Math.round(c[1])%360)+'°'):'су чигеннән тыш'
  if(c&&c.length>2)info+=' · '+(c[2]===0?'↕':c[2]>0?'↑':'↓')+' '+Math.abs(c[2]).toFixed(2).replace('.',',')+' м/с · рельеф '+Math.round(c[3])+' м'
  if(absolute()){
    const g=layers.horizontal.field[4*idx+3],a=layers.horizontal.Z-g
-   info=c?info+' · над поверхностью '+a.toFixed(1)+' м':(a<=0?'под поверхностью':a<15?'ниже первого уровня':'выше последнего уровня')+' · рельеф '+g.toFixed(1)+' м'
+   info=c?info+' · өслектән биеклек '+a.toFixed(1)+' м':(a<=0?'өслектән түбән':a<15?'беренче катламнан түбән':'соңгы катламнан югары')+' · рельеф '+g.toFixed(1)+' м'
  }
  out.value=place+' · '+info
  Object.assign(q('#dot').style,{display:'block',left:a*100+'%',top:b*100+'%',transform:'translate(-50%,-50%) scale('+1/z+')'})
@@ -376,10 +377,10 @@ function select(i){
  }
  const to=(d+180)%360
  q('#incoming').setAttribute('transform','rotate('+to+' 32 32)')
- q('#to').textContent='На '+to+'° · 10 м/с'
- q('#heading').textContent='Ветер с '+d+'° · '+['С','ССВ','ССВ','СВ','ВСВ','ВСВ','В','ВЮВ','ВЮВ','ЮВ','ЮЮВ','ЮЮВ','Ю','ЮЮЗ','ЮЮЗ','ЮЗ','ЗЮЗ','ЗЮЗ','З','ЗСЗ','ЗСЗ','СЗ','ССЗ','ССЗ'][d/15]
+ q('#to').textContent='Кая · '+to+'° · 10 м/с'
+ q('#heading').textContent='Җил кайдан исә · '+d+'° · '+['Т','ТТКч','ТТКч','ТКч','КчТКч','КчТКч','Кч','КчККч','КчККч','ККч','КККч','КККч','К','КККб','КККб','ККб','КбККб','КбККб','Кб','КбТКб','КбТКб','ТКб','ТТКб','ТТКб'][d/15]
  document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-pressed',j*15===d))
- q('#wind').replaceChildren();q('#arrows').replaceChildren();out.value='Загрузка…';if(absolute())horizontal(d,epoch);else render(layerKey(),'wind')
+ q('#wind').replaceChildren();q('#arrows').replaceChildren();out.value='Йөкләнә…';if(absolute())horizontal(d,epoch);else render(layerKey(),'wind')
 }
 for(let i=0;i<360;i+=15){let b=document.createElement('button');b.textContent=i+'°';b.onclick=()=>select(i);q('nav').append(b)}
 function move(){
@@ -401,7 +402,7 @@ mapEl.onpointerup=e=>{if(!drag)return;drag=null;let r=q('#plane').getBoundingCli
 mapEl.onpointercancel=()=>drag=null;window.onresize=move
 q('#opacity').oninput=q('#only').onchange=display;display()
 window.onkeydown=e=>{if(!['INPUT','SELECT'].includes(e.target.tagName)&&['ArrowLeft','ArrowRight'].includes(e.key))select(d+(e.key=='ArrowLeft'?-15:15))}
-if(wide)q('#speedLabel').textContent='Горизонтальная скорость'
+if(wide)q('#speedLabel').textContent='Горизонталь тизлек'
 const params3=new URLSearchParams(location.search)
 const initial3=Number(params3.get('wind'))
 if(params3.has('wind')&&initial3>=0&&initial3<360&&initial3%15===0)d=initial3
@@ -412,7 +413,7 @@ else{
 }
 function mountain(){
  const $=id=>document.getElementById(id), cv=$('world'),ctx=cv.getContext('2d')
- document.title='Услонская гора · Ветер в 3D'
+ document.title='Ослан тавы · 3D җил'
  q('main').hidden=true;q('.scene').hidden=false
  window.onresize=window.onkeydown=null
  const step=km*1000/n, fine=22000/1056,L=1750,size=169
@@ -441,7 +442,7 @@ function mountain(){
   $('height3').value=altitude;link();hint();request()
  }
  const metres=v=>v.toFixed(1).replace(/\.0$/,'').replace('.',',')+' м'
- $('domain').textContent='3,5 × 3,5 км · ветер '+n+' × '+n+' / '+metres(step)
+ $('domain').textContent='3,5 × 3,5 км · җил '+n+' × '+n+' / '+metres(step)
  let az,pitch,scale,tx,ty,profile,frame,serial=0,mesh=[],hits=[],W,H,buffer,zbuf,pixels,ratio,pick,marker=0,cut,cacheZ
  const rad=Math.PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
  function reset(){az=32;pitch=27;scale=1;tx=ty=0;request()}
@@ -505,25 +506,25 @@ function mountain(){
    const h=row(b)*(1-fy)+row(b+1)*fy,wet=h<45.5
    mesh.push([x,y,h,wet,...(wet?[36,105,143]:mix([59,128,103],[215,190,131],clamp((h-48)/120,0,1)))])
   }
-  $('domain').textContent+=' · рельеф по сетке ветра'
+  $('domain').textContent+=' · җил челтәре буенча рельеф'
  }
  const ready=terrain().catch(()=>false)
  async function loadWind(){
   const id=++serial
   d=+from.value;profile=null;cut=null;hits=[];request()
-  $('source3').textContent='Загрузка поля…'
+  $('source3').textContent='Җил кыры йөкләнә…'
   $('sample').textContent=''
-  $('flow').textContent='С '+d+'° на '+((d+180)%360)+'° · 10 м/с'
+  $('flow').textContent= 'Кайдан · '+d+'° → '+((d+180)%360)+'° · 10 м/с'
   link()
   try{
    const p=await getProfile(d)
    if(id!==serial)return
    await ready;if(id!==serial)return;profile=p;if(!mesh.length)coarseTerrain();request()
-   $('source3').textContent=p.raw?'Векторы u, v, w':'Округлённые данные карты'
+   $('source3').textContent=p.raw?'u, v, w векторлары':'Картадагы түгәрәкләнгән саннар'
    hint()
-  }catch{if(id===serial)$('source3').textContent='Нет данных. Смените направление.'}
+  }catch{if(id===serial)$('source3').textContent='Мәгълүмат юк. Юнәлешне үзгәртегез.'}
  }
- function hint(){$('sample').textContent='Поворот мышью · Shift + перетаскивание для сдвига · колесо для масштаба · нажмите на стрелку'}
+ function hint(){$('sample').textContent='Тычкан белән борыгыз · Shift белән күчерегез · тәгәрмәч белән масштабны үзгәртегез · укка басыгыз'}
  function draw(){
   frame=0
   ratio=Math.min(Math.max(1.5,devicePixelRatio),2,Math.sqrt(2900000/(cv.clientWidth*cv.clientHeight)))
@@ -558,7 +559,7 @@ function mountain(){
    const setting=+$('spacing').value,mode=slices.value
    const levels=mode==='all'?[0,1,2,3,4]:mode==='stack'?[0,3,4]:[heights.indexOf(+mode)]
    const stride=setting===-1?clamp(Math.round((levels.length>1?5:3)/scale),1,6):setting
-   $('density').textContent=stride?'Стрелки · '+metres(step*stride)+(stride===1?' · все ячейки':' · каждая '+stride+'-я'):'Стрелки скрыты'
+   $('density').textContent=stride?'Уклар · '+metres(step*stride)+(stride===1?' · барлык шакмаклар':' · һәр '+stride+' шакмак саен'):'Уклар яшерелгән'
    if(mode==='abs'&&(!cut||cacheZ!==altitude)){cut=intersect(profile,altitude);cacheZ=altitude}
    const slice=mode==='abs'?cut:null
    const reach=stride?Math.floor(radius/stride)*stride:0
@@ -620,7 +621,7 @@ function mountain(){
   ctx.fillRect(16,bottom,bar*S/ratio,2);ctx.fillText(bar+' м',16+bar*S/ratio/2,bottom-6)
   ctx.translate(W/ratio-43,bottom-20);ctx.rotate(-az*rad)
   ctx.beginPath();ctx.moveTo(0,19);ctx.lineTo(-6,9);ctx.lineTo(0,12);ctx.lineTo(6,9);ctx.fill()
-  ctx.beginPath();ctx.moveTo(0,-15);ctx.lineTo(0,15);ctx.stroke();ctx.translate(0,31);ctx.rotate(az*rad);ctx.fillText('С',0,4);ctx.restore()
+  ctx.beginPath();ctx.moveTo(0,-15);ctx.lineTo(0,15);ctx.stroke();ctx.translate(0,31);ctx.rotate(az*rad);ctx.fillText('Т',0,4);ctx.restore()
  }
  function inspect(x,y){
   let best=12*ratio,hit
@@ -631,7 +632,7 @@ function mountain(){
   }
   if(!hit)return hint()
   const {h,g,u,v,w,speed,x:xx,y:yy}=hit
-  $('sample').textContent=speed.toFixed(2)+' м/с · на '+((Math.round(Math.atan2(u,v)/rad)+360)%360)+'° · по вертикали '+(w>=0?'+':'')+w.toFixed(2)+' м/с · '+(h-g).toFixed(1)+' м над поверхностью · '+h.toFixed(1)+' м EGM96 · '+(lat0+(yy+originY)/111336.91).toFixed(5)+', '+(lon0+(xx+originX)/62827.05).toFixed(5)
+  $('sample').textContent=speed.toFixed(2)+' м/с · → '+((Math.round(Math.atan2(u,v)/rad)+360)%360)+'° · вертикаль буенча '+(w>=0?'+':'')+w.toFixed(2)+' м/с · '+(h-g).toFixed(1)+' м өслектән биеклек · '+h.toFixed(1)+' м EGM96 · '+(lat0+(yy+originY)/111336.91).toFixed(5)+', '+(lon0+(xx+originX)/62827.05).toFixed(5)
  }
  const fingers=new Map()
  let moved=false

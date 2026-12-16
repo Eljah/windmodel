@@ -32,6 +32,7 @@ label{display:block;margin-bottom:8px}#opacity{width:100px}
 #elevation{max-width:none;width:100%;margin:10px 0 2px}
 #wind canvas{position:absolute;width:100%;height:100%}
 @media(max-width:760px){#altitude{order:-2;margin:0 14px 8px}#altBar{justify-content:center}}
+aside .guide{display:block;color:#a4eede;font-size:15px;margin:6px 0 14px;text-underline-offset:4px} @media(max-width:760px){aside .guide{order:-5;margin:0 14px 10px}}
 </style>
 <style>
 .lang{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
@@ -41,7 +42,7 @@ label{display:block;margin-bottom:8px}#opacity{width:100px}
 #notice{color:#ffd489;font-size:13px}
 @media(max-width:760px){aside .lang,#area,#notice{order:-5;margin:6px 14px}}
 </style>
-<main><aside><div class="lang"></div><a id="area"></a><div id="notice"></div><small>VERKHNY USLON</small><h1>Wind over the Volga</h1>
+<main><aside><div class="lang"></div><a class="guide" href="methods-en.html" target="_blank" rel="noopener">How the model works</a><a id="area"></a><div id="notice"></div><small>VERKHNY USLON</small><h1>Wind over the Volga</h1>
 <div id="inlet"><svg viewBox="0 0 64 64" role="img" aria-label="Inflow direction"><circle cx="32" cy="32" r="30" fill="#173746" stroke="#587986"/><path d="M32 3v5 M32 56v5 M3 32h5 M56 32h5" stroke="#b4cbd0" stroke-width="2"/><path id="incoming" d="M32 52V12 M22 23L32 12L42 23" fill="none" stroke="#ffcf69" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><div><small>INCOMING WIND</small><strong id="heading"></strong><span id="to"></span></div></div><nav aria-label="Wind from"></nav>
 <a id="mountLink" target="_blank" rel="noopener" hidden>Uslon Hill · 3D</a><label id="height">Slice <select id="level"><option value="0">Volga · 15 m above water</option></select></label><section id="altitude" hidden>
 <div id="altBar"><button id="lower" aria-label="Down 5 metres">−5</button><input type="number" id="metres" min="60" max="416" step="1" aria-label="Absolute elevation in metres"><span>m</span><button id="higher" aria-label="Up 5 metres">+5</button></div>
@@ -78,7 +79,7 @@ label{display:block;margin-bottom:8px}#opacity{width:100px}
 @media(max-width:760px){.scene header,.scene .keys,.scene .bar{padding:7px 9px;gap:6px}.scene button,.scene select,.scene a{padding:7px;font-size:13px}.scene b{font-size:17px}.scene .muted{font-size:11px}.scene .hud{left:6px;top:6px;font-size:11px}.scene .tools{top:6px;right:6px}.scene .ramp{width:160px}}
 </style>
 <section class="scene" hidden>
-<header><div><b>Uslon Hill</b><div class="muted" id="domain"></div></div><div class="lang"></div><a id="back" href="./">Back to map</a></header>
+<header><div><b>Uslon Hill</b><div class="muted" id="domain"></div></div><div class="lang"></div><a class="guide" href="methods-en.html" target="_blank" rel="noopener">How the model works</a><a id="back" href="./">Back to map</a></header>
 <div class="bar">
 <label><span id="inArrow">↑</span>Wind from <select id="from"></select></label>
 <label>Height <select id="slices"><option value="stack">15, 100 and 200 m</option><option value="all">All 5 levels</option></select><input id="height3" aria-label="EGM96 elevation in metres" type="number" min="60" max="416" step="1" style="width:62px;padding:8px 2px;background:#183948;color:#99eddb;border:1px solid #426072;border-radius:6px"></label>
@@ -95,12 +96,12 @@ label{display:block;margin-bottom:8px}#opacity{width:100px}
 </section>
 <script>
 ;(async()=>{
-const local=/uslon(-tt|-en)?[.]html$/.test(location.pathname)
+const local=/uslon(-tt|-en|-ru)?[.]html$/.test(location.pathname)
 const rawRoot='https://raw.githubusercontent.com/Eljah/windmodel/'
 const target=local?528:1056
 let revision=local?'757383014d6d5b2b56d272dc7db0fef2994f29cb':''
 try{
- const r=await fetch('grid-'+target+'.json',{cache:'no-cache',signal:AbortSignal.timeout(8000)})
+ const r=await fetch(local?'grid-528.json':rawRoot+'gh-pages/grid-'+target+'.json',{cache:'no-cache',signal:AbortSignal.timeout(local?8000:4000)})
  if(r.ok){
   const info=await r.json()
   if(info.n===target&&/^[a-f0-9]{40}$/.test(info.sha))revision=info.sha
@@ -114,7 +115,7 @@ const km=local&&revision?10:22,heights=[15,30,50,100,200],wide=heights.length===
 const lang=document.documentElement.lang
 function page(area,code){
  const u=new URL(location.href)
- u.pathname=u.pathname.replace(/[^/]*$/, (area?'uslon': 'index')+(code==='ru'?'':'-'+code)+'.html')
+ u.pathname=u.pathname.replace(/[^/]*$/, (area?'uslon': 'index')+(code==='tt'?'':'-'+code)+'.html')
  u.searchParams.set('wind',d)
  return u.href
 }
