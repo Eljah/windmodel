@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 20e540493c484fe63886d8fb6f3a45b7d56acfc1
+          ref: 8d08d1adb18b6e1db4f74771f3591b2cf07894f7
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -110,7 +110,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 20e540493c484fe63886d8fb6f3a45b7d56acfc1
+          ref: 8d08d1adb18b6e1db4f74771f3591b2cf07894f7
       - uses: actions/download-artifact@v4
         with:
           pattern: field-528-*
@@ -195,7 +195,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 20e540493c484fe63886d8fb6f3a45b7d56acfc1
+          ref: 8d08d1adb18b6e1db4f74771f3591b2cf07894f7
       - uses: actions/download-artifact@v4
         with:
           pattern: field-1056-*
