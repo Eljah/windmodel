@@ -1,0 +1,15 @@
+{
+  "mast_height_m": 15.000000000,
+  "water_level_m": 45.000000000,
+  "plane_z_m": 60.000000000,
+  "water_mask_max_terrain_m": 45.500000000,
+  "water_cells": 94246,
+  "horizontal_speed_min_mps": 0.053210469,
+  "horizontal_speed_mean_mps": 3.971216486,
+  "horizontal_speed_p05_mps": 1.658106030,
+  "horizontal_speed_p50_mps": 3.839250032,
+  "horizontal_speed_p95_mps": 6.383122103,
+  "horizontal_speed_max_mps": 10.005721942,
+  "vertical_speed_min_mps": -0.194193523,
+  "vertical_speed_max_mps": 0.609293747
+}
