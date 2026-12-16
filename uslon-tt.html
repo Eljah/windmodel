@@ -98,9 +98,9 @@ label{display:block;margin-bottom:8px}#opacity{width:100px}
 const local=/uslon(-tt|-en)?[.]html$/.test(location.pathname)
 const rawRoot='https://raw.githubusercontent.com/Eljah/windmodel/'
 const target=local?528:1056
-let revision=''
+let revision=local?'757383014d6d5b2b56d272dc7db0fef2994f29cb':''
 try{
- const r=await fetch(rawRoot+'gh-pages/grid-'+target+'.json',{signal:AbortSignal.timeout(4000)})
+ const r=await fetch('grid-'+target+'.json',{cache:'no-cache',signal:AbortSignal.timeout(8000)})
  if(r.ok){
   const info=await r.json()
   if(info.n===target&&/^[a-f0-9]{40}$/.test(info.sha))revision=info.sha
