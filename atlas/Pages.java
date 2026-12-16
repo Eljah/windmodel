@@ -17,8 +17,14 @@ public class Pages {
             String html=keys.matcher(template).replaceAll(m->Matcher.quoteReplacement(labels.get(m.group())[col]))
                 .replace("lang=\"ru\"","lang=\""+lang+"\"");
             if(col==2)html=html.replace(".replace('.',',')","");
-            for(String page:List.of("index","uslon"))
-                Files.writeString(out.resolve(page+(col==0?"":"-"+lang)+".html"),html);
+            String suffix=lang.equals("tt")?"":"-"+lang;
+            String guide="methods"+suffix+".html";
+            Files.copy(Path.of("atlas",guide),out.resolve(guide),StandardCopyOption.REPLACE_EXISTING);
+            html=html.replace("@GUIDE@",guide);
+            for(String page:List.of("index","uslon")){
+                Files.writeString(out.resolve(page+suffix+".html"),html);
+                if(lang.equals("tt"))Files.writeString(out.resolve(page+"-tt.html"),html);
+            }
         }
     }
 }
