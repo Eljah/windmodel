@@ -28,10 +28,21 @@ done
 # Publish only a tiny pointer, after all 144 layers are available.
 sha=$(git rev-parse HEAD)
 git fetch --depth=1 origin gh-pages
-git checkout --detach FETCH_HEAD
-file="grid-$N.json"
-test ! -e "$file"
-printf '{"sha":"%s","n":%d}\n' "$sha" "$N" > "$file"
-git add -f "$file"
-git commit -m "Activate validated $N grid for all 24 directions"
-git push origin HEAD:refs/heads/gh-pages
+# Keep generated domain files in the solver checkout.
+pages=$(mktemp -d)
+git worktree add --detach "$pages" FETCH_HEAD
+trap 'git worktree remove "$pages"' EXIT
+(
+  cd "$pages"
+  file="grid-$N.json"
+  if [[ -e $file ]]; then
+    test ! -L "$file"
+    grep -Eq "^\\{\"sha\":\"[0-9a-f]{40}\",\"n\":$N\\}$" "$file"
+    test "$(wc -l < "$file")" -eq 1
+  fi
+  printf '{"sha":"%s","n":%d}\n' "$sha" "$N" > "$file"
+  git add -f "$file"
+  git diff --cached --quiet && exit 0
+  git commit -m "Activate validated $N grid for all 24 directions"
+  git push origin HEAD:refs/heads/gh-pages
+)
